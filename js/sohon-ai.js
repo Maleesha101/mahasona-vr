@@ -10,8 +10,8 @@
 
   AFRAME.registerComponent('sohon-ai', {
     schema: {
-      roamSpeed: { type: 'number', default: 0.62 },
-      stalkSpeed: { type: 'number', default: 0.9 },
+      roamSpeed: { type: 'number', default: 0.93 },
+      stalkSpeed: { type: 'number', default: 1.35 },
       chaseSpeed: { type: 'number', default: 3.55 },
       catchDistance: { type: 'number', default: 1.5 }
     },
