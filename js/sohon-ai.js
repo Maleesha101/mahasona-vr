@@ -43,6 +43,7 @@
       this.dir = new AFRAME.THREE.Vector3();
       this.stunUntil = 0;      // elapsed ms (this.elapsedTime below)
       this.elapsed = 0;        // ms, accumulated in tick (pause-safe-ish)
+      this.groundSpeed = 0;    // measured locomotion for footstep audio (m/s)
       this.bobT = Math.random() * 10;
       this.melting = false;    // dawn: sinking away after the win
       this.pickWaypoint();
@@ -53,6 +54,7 @@
         self.el.setAttribute('rotation', '0 0 0');
         self.el.setAttribute('scale', '1 1 1');
         self.stunUntil = 0;
+        self.groundSpeed = 0;
         self.melting = false;
         self.pickWaypoint();
       };
@@ -83,6 +85,7 @@
       var rad = Math.sqrt(p.x * p.x + p.z * p.z);
       if (rad > 26) { p.x *= 26 / rad; p.z *= 26 / rad; }
       this.stunUntil = this.elapsed + 2600;
+      this.groundSpeed = 0;
       this.pickWaypoint();
     },
 
@@ -137,6 +140,7 @@
       if (lookedAt) speed *= 0.1;        // your gaze pins him, mostly
       if (stunned) speed = 0;
 
+      var previousX = pos.x, previousZ = pos.z;
       if (speed > 0) {
         this.dir.subVectors(target, pos); this.dir.y = 0;
         if (this.dir.lengthSq() > 0.0001) {
@@ -146,6 +150,8 @@
           if (rad > 26) { pos.x *= 26 / rad; pos.z *= 26 / rad; }
         }
       }
+
+      this.groundSpeed = dt > 0 ? Math.hypot(pos.x - previousX, pos.z - previousZ) / dt : 0;
 
       // --- face what matters: movement dir, or the player when close ---
       var faceTarget = distH < 12 ? this.playerPos : target;
