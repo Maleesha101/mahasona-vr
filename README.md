@@ -8,21 +8,39 @@ ritual altars** — while **Maha Sohona**, the great cemetery demon
 > He is fastest when you are **not** looking at him. Stare to pin him —
 > but you can't light an altar and watch him at the same time.
 
-Built with [A-Frame](https://aframe.io) 1.7.0. No build step, no downloaded
-art or audio — every visual is a procedural primitive and every sound is
-synthesised live with the Web Audio API.
+Built with [A-Frame](https://aframe.io) 1.7.0. No build step or downloaded
+character media: scenery, character meshes and textures are original procedural
+assets. The horror sound system plays 17 original locally generated WAV files
+through Web Audio, with spatial creature sounds, footsteps, howls, ambience,
+heartbeat, scare effects and adaptive music. No dialogue or human voices.
+
+Mahasona follows the supplied red horned reference: an approximately 2.5 m
+muscular body, curled horns, swept black hair, a wide grin, green eyes and a
+short black waist wrap. He breathes,
+stalks, holds still and roars before short running chases. See
+[character details and production GLB integration](docs/MAHASONA-ASSETS.md)
+for the visual limitations, asset specifications and integration instructions.
+The opening screen uses the supplied Sohona cover illustration and Sinhala
+title. Start with the button or Enter; artwork and licensed fonts are local.
+See [the sound system](docs/AUDIO.md) for asset provenance, mixing and validation.
 
 ## How to run
 
 Any static server works (A-Frame + ES scripts need http, not `file://`):
 
 ```bash
-python3 -m http.server 8000
+python -m http.server 8000 --bind 127.0.0.1
 # then open http://localhost:8000
 ```
 
 Click **Begin the night**, click once more if the mouse doesn't look around
 (pointer lock), and play with sound on.
+Use **Sound** at the lower left for volume controls and mute; preferences persist.
+
+Mahasona walks at 1.35 m/s while stalking and 0.93 m/s while roaming, a 1.5×
+increase. His wrists turn and his fingers flex at rest and while walking;
+he splays his hands during roars and reaches forward during chases. Hand motion
+uses two skinned meshes, preserving the existing geometry and mesh count.
 
 ## Controls (desktop)
 
@@ -46,6 +64,9 @@ assets/
   vendor/aframe.min.js   A-Frame 1.7.0, pinned exact version, vendored
                          locally so the game runs offline + on any host
   models/                ← drop future GLB models here (see NEXT STEPS)
+  audio/                 17 original PCM WAVs, manifest and CC0 provenance
+  cover/                 supplied opening artwork as self-contained SVG
+  fonts/                 local cover fonts and their OFL license texts
 js/
   game-state.js   shared MS state, HUD refs, win/lose/reset flow, R key
   player-move.js  WASD on the camera rig, circle colliders, world bounds
@@ -58,15 +79,29 @@ js/
                   and a sparkle over oil pots (fog-exempt sprites)
   lamp-oil.js     carried lamp: oil drain/refill, flicker; oil-pot pickup
   altar.js        look + E interaction, flame/light, ms-altar-lit event
-  sohon-ai.js     demon: roam/chase, look-based freeze, catch = game over
+  character-geometry.js original implicit surfaces, smooth lofts and curved tubes
+  mahasona-face.js horned face, modeled grin, eyes, hair and goatee
+  mahasona-body.js red muscular body, grasping hands, legs and waist wrap
+  mahasona-model.js articulated animation, PBR maps, gait contacts + roar
+  mahasona-gltf.js  optional artist-authored GLB + animation clip adapter
+  sohon-ai.js     lurk/stalk/roar/chase, look-based freeze, catch = game over
   drum.js         F key, cooldown, pushback+stun via sohon-ai.applyDrum()
-  fear-effects.js proximity fear: fog density, vignette, camera shake
-  audio.js        Web Audio synths: wind, crickets, heartbeat, growl,
-                  drum hit, altar chime, dawn birds
+  fear-effects.js gentle fog + steady desktop vignette; no camera movement
+  audio.js        file-backed HRTF voices/footsteps/howls, adaptive music,
+                  ambience, heartbeat, scare effects, drum/chime and dawn
+  audio-controls.js saved music/environment/effects/master levels and mute
   dawn.js         win transition: sky/fog/light lerp to sunrise (~9 s)
   ui.js           HUD bars/dots, screens, buttons, toasts, prompt, timer
 scripts/
-  test-game.mjs   headless-Chrome smoke test (console errors = fail)
+  test-game.mjs   Chrome/Edge smoke test (script/asset errors = fail)
+  test-audio.mjs  actual waveform/mix/spatial audio and lifecycle checks
+  test-cover.mjs  desktop/mobile cover, local fonts and button/Enter start
+  test-hand-motion.mjs walking speed, hand skinning, state poses and reset
+  preview-character.mjs neutral studio turntable and cemetery previews
+  generate-audio.py reproducible original audio generator + WAV validation
+docs/
+  MAHASONA-ASSETS.md character implementation, budgets, external asset guide
+  AUDIO.md        audio assets, spatial mix, controls and validation
 ```
 
 Milestones were built in order: M1 scene+movement → M2 lamp/oil →
@@ -75,19 +110,25 @@ M7 polish (title screen, README, swap points).
 
 ## Testing
 
+Keep the static server running in one terminal. In another terminal:
+
 ```bash
-npm i --prefix scripts puppeteer-core   # uses your system Chrome
-python3 -m http.server 8000 &
-node scripts/test-game.mjs             # loads page, fails on console errors,
-                                       # screenshots title + gameplay
+npm ci --prefix scripts                # pinned tooling; system Chrome/Edge
+node scripts/test-game.mjs             # gameplay checks + screenshots
+npm --prefix scripts run test:audio    # waveform + mixed-output audio checks
+npm --prefix scripts run test:cover    # opening screen and real game start
+npm --prefix scripts run test:hands    # actual movement and deformed hand vertices
+npm --prefix scripts run preview:character # front/side/back/studio captures
+python scripts/generate-audio.py --check # verify existing WAVs/manifest
 ```
 
-Last run (13 Dec 2026, headless Chrome/swiftshader): **12/12 checks pass,
-zero console errors** — begin, WASD direction, oil drain outside the
-ambalama refill zone, pot pickup, drum cooldown, look+E altar lighting
-(dot ≈ 1.0), altar/pot glow indicators show+hide correctly, R full reset,
-demon catch → game-over screen, 3 altars → win. Screenshots in
-`scripts/shots/` (title, gameplay, lit altar, demon portrait).
+The portable browser suite checks Begin, movement, oil, pickups, look+E altar
+lighting, guide visibility, restart, catches and dawn. Character checks cover
+height/geometry budgets, lurking/stalking/roar/chase, gaze protection, drum stun,
+spatial HRTF audio, camera comfort and the optional GLB fallback. Set
+`CHROME_PATH` or `GAME_URL` to override browser/server discovery. Screenshots
+are written to `scripts/shots/`. Headless checks do not certify headset frame
+rate, audio localization or comfort; test those on the target headset over HTTPS.
 
 ## Deploy (GitHub Pages / Netlify) — needed for HTTPS headset testing
 
@@ -124,11 +165,11 @@ headset browser), then *Enter VR* to look around in-headset.
 - Respectful treatment of Sinhala folk belief and Sinhala Buddhism.
   **The Buddha is not depicted**; no rituals, practitioners or religion
   are mocked.
-- **No real mantras or thovil chants** — all text and sound are short,
-  invented placeholders (the altar chime is generic bell-like tones).
-- Visual inspiration only: kolam-mask shapes (the demon's face plate),
-  areca-leaf decorations at the ambalama, oil lamps, betel-leaf trays,
-  banyan tree, stone paths, thick night fog.
+- **No dialogue, human voices, real mantras or thovil chants.** Creature calls,
+  environmental sounds, music and the generic altar bells are original DSP.
+- Visual inspiration: the supplied red horned demon interpretation,
+  wrapped black clothing, areca-leaf decorations at the ambalama,
+  oil lamps, betel-leaf trays, banyan tree, stone paths and night fog.
 - Sinhala is used sparingly and simply in the UI: මහා සෝහොන ("Maha Sohona")
   on the title screen and උදෑසන තෙක් ("until dawn") on the win screen.
 
@@ -145,7 +186,7 @@ headset browser), then *Enter VR* to look around in-headset.
   the pressure readable and the ambalama/pots meaningful.
 - **Staring freezes him** (within ~28 m, roughly fog visibility) — the
   core tension: safety vs. progress.
-- **The demon glides through gravestones** (he's a spirit) but is clamped
+- **The demon passes through gravestones** (he's a spirit) but is clamped
   to the cemetery; the player has simple circle colliders and a world
   radius clamp.
 - **Restart is a true state reset** (positions, oil, altars, demon, sky,
@@ -160,15 +201,13 @@ headset browser), then *Enter VR* to look around in-headset.
 - **Graphics pass**: ACES tone mapping, hemisphere fill, canvas-painted
   albedo textures (no image files), star field + moon halo (fade at dawn),
   fireflies and slow ground-mist planes. Still 100% procedural.
-- **Demon detail pass**: hunched forward-lean pose; shoulder/elbow-pivoted
-  arms that sway as he glides (sohon-ai), claw fingers, layered tattered
-  shroud (dark overskirt + hanging cloth strips + frayed hem), rope belt
-  with knot, bone necklace, burial veil, lank hair strands, and a kolam-
-  inspired mask face (sunken sockets, angled brow, nose ridge, pointed
-  ears, cheek swirls, jaw, full tooth row) over the pulsing glow eyes.
-  A subtle emissive lift keeps the layers readable in shadow. The GLB
-  swap point in index.html is unchanged — swap this whole primitive
-  body for a modelled kolam demon whenever the model exists.
+- **Reference-based Mahasona**: a solid 3D red figure with curved horns, swept
+  hair, expressive eyes, a wide modeled grin, muscular torso, grasping hands
+  and a short black wrap. Smooth implicit surfaces and curved lofts replace
+  continuous anatomy. Approximately 39.4k triangles, 29 meshes
+  and four small shared textures; geometry is generated once at startup.
+  Breathing, gait, roar, head attention and synchronized footfalls use the
+  existing rig. The supplied cover is isolated from gameplay styles and assets.
 - **A-Frame 1.7 gotchas found by testing** (save yourself the debugging):
   `a-cone`'s `radius` attribute is ignored — use
   `geometry="primitive: cone; radiusBottom: …; radiusTop: …"` (same for
@@ -181,16 +220,16 @@ headset browser), then *Enter VR* to look around in-headset.
 
 ## NEXT STEPS
 
-1. **Replace primitives with real models.** Marked `SWAP POINT` comments
-   in `index.html`/`js/scenery.js`/`js/altar.js`/`js/sohon-ai.js`:
-   drop GLBs in `assets/models/` and swap the primitive children of
-   `#sohon` (kolam-style mask demon), the altars, banyan and ambalama.
-   Keep entity ids, the `altar`/`sohon-ai` components, and the
-   `.flame`/`.altar-light`/`.demon-eye` hooks.
-2. **Real recorded sound.** `js/audio.js` is behind a small `MSAudio`
-   interface (`drumHit`, `altarChime`, `update`, …) — replace synth
-   bodies with recorded buffers (real drum, night ambience, actor-made
-   growl) without touching gameplay code. Still avoid real mantras/chants.
+1. **Production sculpt and models.** Follow [MAHASONA-ASSETS](docs/MAHASONA-ASSETS.md)
+   for a licensed/original, textured and skinned GLB. The current procedural
+   character is playable but is not a photorealistic sculpt. Other scenery
+   swap points remain in `index.html`/`js/scenery.js`/`js/altar.js`. Keep entity
+   IDs, gameplay components and the altar `.flame`/`.altar-light` hooks.
+2. **Optional recorded sound upgrade.** The game now includes a complete original
+   generated WAV library, played through `MSAudio`. Replace individual files
+   with properly licensed nonverbal recordings if desired, retaining mono
+   spatial voices, loop boundaries, manifest metadata and event connections.
+   Still avoid human dialogue and real mantras/chants.
 3. **Thovil-inspired drum rhythm mini-game.** Upgrade `F` from a single
    beat to a short call-and-response rhythm (invented pattern): tap in
    time to push him further / stun longer. `drum.js` already owns the

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MAHA SOHONA — Light the lamps before dawn</title>
 <link rel="icon" href="data:,">
+<link rel="preload" href="assets/cover/sohona-cover.svg" as="image">
 <!--
   MAHA SOHONA — a short first-person horror survival game in a Sinhala
   village cemetery. Apprentice ritual healer. 3 altars. 1 demon. Dawn.
@@ -14,7 +15,7 @@
     python3 -m http.server   then open http://localhost:8000
 
   Cultural note: this is a respectful folk-tale game. No Buddha imagery,
-  no real mantras/chants — all text and sounds are invented placeholders.
+  no real mantras/chants or dialogue — all audio is original nonverbal sound.
   See README.md ("Cultural guidelines").
 -->
 <script src="assets/vendor/aframe.min.js"></script>
@@ -71,7 +72,19 @@
   #win-screen, #lose-screen { display:none; }
   #lose-screen h2 { color:#d95f22; }
   #win-screen h2 { color:#ffd98a; }
+
+  #audio-settings { position:fixed; bottom:14px; left:14px; z-index:60;
+    font:14px/1.5 Georgia,serif; color:#e8ddc4; background:rgba(8,10,14,.92);
+    border:1px solid #756443; border-radius:6px; max-width:calc(100vw - 28px); }
+  #audio-settings summary { padding:7px 12px; cursor:pointer; }
+  #audio-settings .sound-panel { width:240px; padding:4px 14px 12px; box-sizing:border-box; }
+  #audio-settings label { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:8px 0; }
+  #audio-settings input[type=range] { width:120px; accent-color:#c9a84c; }
+  #audio-settings input[type=checkbox] { accent-color:#c9a84c; }
+  #sound-status { color:#b8ab8a; font-size:12px; margin:9px 0 0; }
+  #sound-retry { background:#241a0d; color:#f2d9a0; border:1px solid #c9a84c; padding:5px 10px; cursor:pointer; }
 </style>
+<link rel="stylesheet" href="css/cover.css">
 </head>
 <body>
 
@@ -79,16 +92,15 @@
 <a-scene dawn apply-textures
   fog="type: exponential; color: #0a0f1a; density: 0.045"
   background="color: #0b1220"
-  renderer="antialias: true; shadowMapEnabled: true; shadowMapType: PCFSoftShadowMap; toneMapping: ACESFilmicToneMapping; exposure: 1.0"
+  renderer="antialias: true; colorManagement: true; toneMapping: ACESFilmic; exposure: 1.0; maxCanvasWidth: 1920; maxCanvasHeight: 1440; foveationLevel: 1"
+  shadow="type: pcfsoft"
   vr-mode-ui="enabled: true">
 
   <!-- moonlight -->
   <a-light id="ambient-light" type="ambient" color="#2c3a57" intensity="0.6"></a-light>
   <a-light type="hemisphere" color="#3a4f7a" ground-color="#1c150e" intensity="0.18" position="0 30 0"></a-light>
   <a-light id="moon-light" type="directional" color="#9db8ff" intensity="0.8"
-           position="-18 30 -14" cast-shadow="true"
-           shadow-camera-left="-30" shadow-camera-right="30"
-           shadow-camera-top="30" shadow-camera-bottom="-30"></a-light>
+           position="-18 30 -14" light="castShadow: true; shadowMapWidth: 1024; shadowMapHeight: 1024; shadowBias: -0.001; shadowCameraLeft: -30; shadowCameraRight: 30; shadowCameraTop: 30; shadowCameraBottom: -30"></a-light>
 
   <!-- moon disc + halo (glow texture assigned by apply-textures) -->
   <a-sphere position="-26 34 -52" radius="2.4"
@@ -98,7 +110,7 @@
 
   <!-- ground -->
   <a-circle id="ground" class="tex-ground" rotation="-90 0 0" radius="34" position="0 0 0"
-            material="color:#b8b8ae; roughness:1" receive-shadow="true"></a-circle>
+            material="color:#b8b8ae; roughness:1" shadow="receive: true"></a-circle>
 
   <!-- procedural scatter (gravestones, paths, boundary trees) -->
   <a-entity scenery></a-entity>
@@ -106,7 +118,7 @@
   <!-- ============ BANYAN TREE (centre) ============ -->
   <a-entity id="banyan" position="0 0 0" data-collider="0,0,2.1">
     <a-cylinder class="tex-bark" position="0 3 0" geometry="primitive: cylinder; radiusTop: 1.15; radiusBottom: 1.7; height: 6"
-                material="color:#ffffff; roughness:1" cast-shadow="true"></a-cylinder>
+                material="color:#ffffff; roughness:1" shadow="cast: true"></a-cylinder>
     <!-- aerial roots reaching down -->
     <a-cylinder position="2.2 2.4 0.6" rotation="0 0 -38" radius="0.14" height="5"
                 class="tex-bark" material="color:#ffffff; roughness:1"></a-cylinder>
@@ -118,7 +130,7 @@
                 class="tex-bark" material="color:#ffffff; roughness:1"></a-cylinder>
     <!-- canopy -->
     <a-sphere position="0 7.2 0" radius="4.4" scale="1.25 0.5 1.25"
-              class="tex-leaf" material="color:#ffffff; roughness:1" cast-shadow="true"></a-sphere>
+              class="tex-leaf" material="color:#ffffff; roughness:1" shadow="cast: true"></a-sphere>
     <a-sphere position="2.6 6.4 1.4" radius="2.8" scale="1 0.5 1"
               class="tex-leaf" material="color:#ffffff; roughness:1"></a-sphere>
     <a-sphere position="-2.6 6.6 -1.2" radius="2.8" scale="1 0.5 1"
@@ -137,27 +149,27 @@
 
   <!-- ============ OBELISK MONUMENT (stepped plinth, centrepiece) ============ -->
   <a-entity position="7.5 0 -17.5" data-collider="7.5,-17.5,1.5">
-    <a-box class="tex-stone" position="0 0.18 0" width="2.6" height="0.36" depth="2.6" material="color:#a8adb0; roughness:1" cast-shadow="true"></a-box>
-    <a-box class="tex-stone" position="0 0.52 0" width="2.0" height="0.32" depth="2.0" material="color:#b4b9bc; roughness:1" cast-shadow="true"></a-box>
-    <a-box class="tex-stone" position="0 0.82 0" width="1.4" height="0.28" depth="1.4" material="color:#a8adb0; roughness:1" cast-shadow="true"></a-box>
-    <a-cylinder class="tex-stone" position="0 2.45 0" rotation="0 45 0" geometry="primitive: cylinder; radiusTop: 0.16; radiusBottom: 0.34; height: 3.0; segments: 4" material="color:#bcc0c2; roughness:0.95" cast-shadow="true"></a-cylinder>
+    <a-box class="tex-stone" position="0 0.18 0" width="2.6" height="0.36" depth="2.6" material="color:#a8adb0; roughness:1" shadow="cast: true"></a-box>
+    <a-box class="tex-stone" position="0 0.52 0" width="2.0" height="0.32" depth="2.0" material="color:#b4b9bc; roughness:1" shadow="cast: true"></a-box>
+    <a-box class="tex-stone" position="0 0.82 0" width="1.4" height="0.28" depth="1.4" material="color:#a8adb0; roughness:1" shadow="cast: true"></a-box>
+    <a-cylinder class="tex-stone" position="0 2.45 0" rotation="0 45 0" geometry="primitive: cylinder; radiusTop: 0.16; radiusBottom: 0.34; height: 3.0; segments: 4" material="color:#bcc0c2; roughness:0.95" shadow="cast: true"></a-cylinder>
     <a-cone class="tex-stone" position="0 4.18 0" rotation="0 45 0" geometry="primitive: cone; radiusBottom: 0.24; radiusTop: 0.01; height: 0.45; radialSegments: 4" material="color:#c4c8ca; roughness:0.95"></a-cone>
   </a-entity>
 
   <!-- ============ AMBALAMA (wayside hut, spawn + oil refill) ============ -->
   <a-entity id="ambalama" position="0 0 16">
     <a-box position="0 0.2 0" width="6.4" height="0.4" depth="4.2"
-           material="color:#5d4c36; roughness:1" receive-shadow="true"></a-box>
+           material="color:#5d4c36; roughness:1" shadow="receive: true"></a-box>
     <a-cylinder position="-2.7 1.6 -1.8" radius="0.14" height="2.8" data-collider="-2.7,14.2,0.3"
-                class="tex-bark" material="color:#ffffff; roughness:1" cast-shadow="true"></a-cylinder>
+                class="tex-bark" material="color:#ffffff; roughness:1" shadow="cast: true"></a-cylinder>
     <a-cylinder position="2.7 1.6 -1.8" radius="0.14" height="2.8" data-collider="2.7,14.2,0.3"
-                class="tex-bark" material="color:#ffffff; roughness:1" cast-shadow="true"></a-cylinder>
+                class="tex-bark" material="color:#ffffff; roughness:1" shadow="cast: true"></a-cylinder>
     <a-cylinder position="-2.7 1.6 1.8" radius="0.14" height="2.8" data-collider="-2.7,17.8,0.3"
-                class="tex-bark" material="color:#ffffff; roughness:1" cast-shadow="true"></a-cylinder>
+                class="tex-bark" material="color:#ffffff; roughness:1" shadow="cast: true"></a-cylinder>
     <a-cylinder position="2.7 1.6 1.8" radius="0.14" height="2.8" data-collider="2.7,17.8,0.3"
-                class="tex-bark" material="color:#ffffff; roughness:1" cast-shadow="true"></a-cylinder>
+                class="tex-bark" material="color:#ffffff; roughness:1" shadow="cast: true"></a-cylinder>
     <!-- hip roof -->
-    <a-cone position="0 3.9 0" rotation="0 45 0" class="tex-thatch" material="color:#ffffff; roughness:1" cast-shadow="true" geometry="primitive: cone; radiusBottom: 4.6; radiusTop: 0.01; height: 1.9; radialSegments: 4"></a-cone>
+    <a-cone position="0 3.9 0" rotation="0 45 0" class="tex-thatch" material="color:#ffffff; roughness:1" shadow="cast: true" geometry="primitive: cone; radiusBottom: 4.6; radiusTop: 0.01; height: 1.9; radialSegments: 4"></a-cone>
     <!-- bench the player spawns beside -->
     <a-box position="0 0.65 0.9" width="3.4" height="0.5" depth="0.9"
            material="color:#54432e; roughness:1" data-collider="0,16.9,1.2"></a-box>
@@ -179,7 +191,7 @@
   <!-- SWAP POINT: replace each altar's primitive parts with a GLB priest
        lamp-stand + tray model later; keep the `altar` component + index. -->
   <a-entity id="altar-0" class="altar" position="-15 0 -9" altar="index: 0" altar-glow data-collider="-15,-9,0.8">
-    <a-cylinder position="0 0.5 0" geometry="primitive: cylinder; radiusTop: 0.55; radiusBottom: 0.7; height: 1" class="tex-stone" material="color:#ffffff; roughness:1" cast-shadow="true"></a-cylinder>
+    <a-cylinder position="0 0.5 0" geometry="primitive: cylinder; radiusTop: 0.55; radiusBottom: 0.7; height: 1" class="tex-stone" material="color:#ffffff; roughness:1" shadow="cast: true"></a-cylinder>
     <a-cylinder position="0 1.05 0" radius="0.1" height="0.3" material="color:#8a6d3b; roughness:0.6; metalness:0.4"></a-cylinder>
     <a-cylinder position="0 1.25 0" geometry="primitive: cylinder; radiusTop: 0.34; radiusBottom: 0.18; height: 0.12" material="color:#8a6d3b; roughness:0.6; metalness:0.4"></a-cylinder>
     <a-cone class="flame" position="0 1.5 0" material="color:#ffb43d; emissive:#ff8f1f; emissiveIntensity:2.2; transparent:true; opacity:0.92" visible="false" geometry="primitive: cone; radiusBottom: 0.13; radiusTop: 0.01; height: 0.42; radialSegments: 24"></a-cone>
@@ -199,7 +211,7 @@
   </a-entity>
 
   <a-entity id="altar-1" class="altar" position="15 0 -11" altar="index: 1" altar-glow data-collider="15,-11,0.8">
-    <a-cylinder position="0 0.5 0" geometry="primitive: cylinder; radiusTop: 0.55; radiusBottom: 0.7; height: 1" class="tex-stone" material="color:#ffffff; roughness:1" cast-shadow="true"></a-cylinder>
+    <a-cylinder position="0 0.5 0" geometry="primitive: cylinder; radiusTop: 0.55; radiusBottom: 0.7; height: 1" class="tex-stone" material="color:#ffffff; roughness:1" shadow="cast: true"></a-cylinder>
     <a-cylinder position="0 1.05 0" radius="0.1" height="0.3" material="color:#8a6d3b; roughness:0.6; metalness:0.4"></a-cylinder>
     <a-cylinder position="0 1.25 0" geometry="primitive: cylinder; radiusTop: 0.34; radiusBottom: 0.18; height: 0.12" material="color:#8a6d3b; roughness:0.6; metalness:0.4"></a-cylinder>
     <a-cone class="flame" position="0 1.5 0" material="color:#ffb43d; emissive:#ff8f1f; emissiveIntensity:2.2; transparent:true; opacity:0.92" visible="false" geometry="primitive: cone; radiusBottom: 0.13; radiusTop: 0.01; height: 0.42; radialSegments: 24"></a-cone>
@@ -218,7 +230,7 @@
   </a-entity>
 
   <a-entity id="altar-2" class="altar" position="-2 0 -20" altar="index: 2" altar-glow data-collider="-2,-20,0.8">
-    <a-cylinder position="0 0.5 0" geometry="primitive: cylinder; radiusTop: 0.55; radiusBottom: 0.7; height: 1" class="tex-stone" material="color:#ffffff; roughness:1" cast-shadow="true"></a-cylinder>
+    <a-cylinder position="0 0.5 0" geometry="primitive: cylinder; radiusTop: 0.55; radiusBottom: 0.7; height: 1" class="tex-stone" material="color:#ffffff; roughness:1" shadow="cast: true"></a-cylinder>
     <a-cylinder position="0 1.05 0" radius="0.1" height="0.3" material="color:#8a6d3b; roughness:0.6; metalness:0.4"></a-cylinder>
     <a-cylinder position="0 1.25 0" geometry="primitive: cylinder; radiusTop: 0.34; radiusBottom: 0.18; height: 0.12" material="color:#8a6d3b; roughness:0.6; metalness:0.4"></a-cylinder>
     <a-cone class="flame" position="0 1.5 0" material="color:#ffb43d; emissive:#ff8f1f; emissiveIntensity:2.2; transparent:true; opacity:0.92" visible="false" geometry="primitive: cone; radiusBottom: 0.13; radiusTop: 0.01; height: 0.42; radialSegments: 24"></a-cone>
@@ -250,114 +262,9 @@
     <a-cylinder position="0 0.62 0" geometry="primitive: cylinder; radiusTop: 0.16; radiusBottom: 0.22; height: 0.18" material="color:#75502e; roughness:0.9"></a-cylinder>
   </a-entity>
 
-  <!-- ============ MAHA SOHONA (sohon-ai.js drives him) ============ -->
-  <!-- SWAP POINT: replace the primitive body below with a GLB kolam-mask
-       demon model later. Keep this entity id + sohon-ai component and
-       the .demon-eye / .demon-mouth hooks if you want the glow/fangs. -->
-  <a-entity id="sohon" position="-10 0 -14" sohon-ai>
-    <a-entity class="demon-body" rotation="10 0 0">
-    <!-- ash-grey shroud: stacked tapered cylinders, no legs (he glides) -->
-    <a-cylinder position="0 0.9 0" geometry="primitive: cylinder; radiusTop: 0.55; radiusBottom: 0.8; height: 1.8"
-                class="tex-cloth" material="color:#ffffff; roughness:1" cast-shadow="true"></a-cylinder>
-    <a-cylinder position="0 2.2 0" geometry="primitive: cylinder; radiusTop: 0.42; radiusBottom: 0.55; height: 1.1"
-                class="tex-cloth" material="color:#ffffff; roughness:1" cast-shadow="true"></a-cylinder>
-    <!-- head -->
-    <a-sphere position="0 3.05 0" radius="0.42" scale="0.9 1.15 0.95"
-              material="color:#b0a58e; roughness:0.9"></a-sphere>
-    <!-- mask-like face plate -->
-    <a-sphere class="demon-face" position="0 3.02 0.16" radius="0.4" scale="0.82 1.05 0.7"
-              material="color:#c9bc9f; roughness:0.85"></a-sphere>
-    <!-- glowing eyes -->
-    <a-sphere class="demon-eye" position="-0.14 3.14 0.42" radius="0.055"
-              material="color:#ffd27a; emissive:#ff9d1f; emissiveIntensity:3.2; fog:false"></a-sphere>
-    <a-sphere class="demon-eye" position="0.14 3.14 0.42" radius="0.055"
-              material="color:#ffd27a; emissive:#ff9d1f; emissiveIntensity:3.2; fog:false"></a-sphere>
-    <!-- fanged mouth -->
-    <a-box class="demon-mouth" position="0 2.82 0.4" width="0.3" height="0.14" depth="0.06"
-           material="color:#1a0d0d; roughness:1"></a-box>
-    <a-cone class="fang" position="-0.09 2.78 0.44" rotation="180 0 0" material="color:#e8e2d0; roughness:0.5" geometry="primitive: cone; radiusBottom: 0.035; radiusTop: 0.01; height: 0.14; radialSegments: 6"></a-cone>
-    <a-cone class="fang" position="0.09 2.78 0.44" rotation="180 0 0" material="color:#e8e2d0; roughness:0.5" geometry="primitive: cone; radiusBottom: 0.035; radiusTop: 0.01; height: 0.14; radialSegments: 6"></a-cone>
-    <a-cone class="fang" position="0 2.93 0.44" rotation="0 0 0" material="color:#e8e2d0; roughness:0.5" geometry="primitive: cone; radiusBottom: 0.03; radiusTop: 0.01; height: 0.11; radialSegments: 6"></a-cone>
-        <!-- arms: pivot groups at the shoulders so sohon-ai can sway them -->
-    <a-entity class="demon-arm-l" position="-0.72 2.52 0.16" rotation="0 0 -14">
-      <a-sphere position="0 0.02 0" radius="0.21" scale="1 0.9 1" class="tex-cloth" material="color:#9a9a92; roughness:1"></a-sphere>
-      <a-cylinder class="tex-cloth" position="0.03 -0.5 0" rotation="0 0 -4" geometry="primitive: cylinder; radiusTop: 0.13; radiusBottom: 0.1; height: 1.05" material="color:#9a9a92; roughness:1" cast-shadow="true"></a-cylinder>
-      <a-entity position="0.08 -1.0 0.04" rotation="-26 0 0">
-        <a-cylinder class="tex-cloth" position="0 -0.45 0" geometry="primitive: cylinder; radiusTop: 0.09; radiusBottom: 0.065; height: 0.95" material="color:#8a8a84; roughness:1"></a-cylinder>
-        <a-sphere position="0 -0.95 0.02" radius="0.14" scale="1 1.3 1" material="color:#b0a58e; roughness:0.9"></a-sphere>
-        <a-cone position="0.07 -1.12 0.09" rotation="190 0 14" material="color:#a89e88; roughness:0.9" geometry="primitive: cone; radiusBottom: 0.038; radiusTop: 0.008; height: 0.34; radialSegments: 6"></a-cone>
-        <a-cone position="0 -1.15 0.13" rotation="198 0 0" material="color:#a89e88; roughness:0.9" geometry="primitive: cone; radiusBottom: 0.04; radiusTop: 0.008; height: 0.37; radialSegments: 6"></a-cone>
-        <a-cone position="-0.07 -1.12 0.09" rotation="190 0 -14" material="color:#a89e88; roughness:0.9" geometry="primitive: cone; radiusBottom: 0.038; radiusTop: 0.008; height: 0.34; radialSegments: 6"></a-cone>
-      </a-entity>
-    </a-entity>
-    <a-entity class="demon-arm-r" position="0.72 2.52 0.16" rotation="0 0 14">
-      <a-sphere position="0 0.02 0" radius="0.21" scale="1 0.9 1" class="tex-cloth" material="color:#9a9a92; roughness:1"></a-sphere>
-      <a-cylinder class="tex-cloth" position="-0.03 -0.5 0" rotation="0 0 4" geometry="primitive: cylinder; radiusTop: 0.13; radiusBottom: 0.1; height: 1.05" material="color:#9a9a92; roughness:1" cast-shadow="true"></a-cylinder>
-      <a-entity position="-0.08 -1.0 0.04" rotation="-26 0 0">
-        <a-cylinder class="tex-cloth" position="0 -0.45 0" geometry="primitive: cylinder; radiusTop: 0.09; radiusBottom: 0.065; height: 0.95" material="color:#8a8a84; roughness:1"></a-cylinder>
-        <a-sphere position="0 -0.95 0.02" radius="0.14" scale="1 1.3 1" material="color:#b0a58e; roughness:0.9"></a-sphere>
-        <a-cone position="-0.07 -1.12 0.09" rotation="190 0 -14" material="color:#a89e88; roughness:0.9" geometry="primitive: cone; radiusBottom: 0.038; radiusTop: 0.008; height: 0.34; radialSegments: 6"></a-cone>
-        <a-cone position="0 -1.15 0.13" rotation="198 0 0" material="color:#a89e88; roughness:0.9" geometry="primitive: cone; radiusBottom: 0.04; radiusTop: 0.008; height: 0.37; radialSegments: 6"></a-cone>
-        <a-cone position="0.07 -1.12 0.09" rotation="190 0 14" material="color:#a89e88; roughness:0.9" geometry="primitive: cone; radiusBottom: 0.038; radiusTop: 0.008; height: 0.34; radialSegments: 6"></a-cone>
-      </a-entity>
-    </a-entity>
-    <!-- long neck, bone necklace, burial veil over the skull -->
-    <a-cylinder position="0 2.7 0" radius="0.16" height="0.55" material="color:#7d786c; roughness:1"></a-cylinder>
-    <a-torus position="0 2.58 0.1" rotation="72 0 0" radius="0.3" tube="0.045" material="color:#cfc4a5; roughness:0.85"></a-torus>
-    <a-sphere position="-0.18 2.4 0.34" radius="0.055" material="color:#cfc4a5; roughness:0.85"></a-sphere>
-    <a-sphere position="0 2.36 0.4" radius="0.06" material="color:#c2b696; roughness:0.85"></a-sphere>
-    <a-sphere position="0.18 2.4 0.34" radius="0.055" material="color:#cfc4a5; roughness:0.85"></a-sphere>
-    <a-cone class="tex-cloth" position="0 3.34 0" rotation="8 0 0" material="color:#ffffff; roughness:1" geometry="primitive: cone; radiusBottom: 0.54; radiusTop: 0.05; height: 0.8; radialSegments: 10"></a-cone>
-    <!-- mask details: sunken eye sockets, angry brow, nose, pointed ears,
-         cheek swirls (kolam-inspired), jaw, lower teeth, forehead stripe -->
-    <a-sphere position="-0.14 3.14 0.36" radius="0.1" scale="1 1 0.55" material="color:#0d0b09; roughness:1"></a-sphere>
-    <a-sphere position="0.14 3.14 0.36" radius="0.1" scale="1 1 0.55" material="color:#0d0b09; roughness:1"></a-sphere>
-    <a-box position="-0.15 3.28 0.4" rotation="0 0 -22" width="0.24" height="0.05" depth="0.06" material="color:#6b6252; roughness:0.9"></a-box>
-    <a-box position="0.15 3.28 0.4" rotation="0 0 22" width="0.24" height="0.05" depth="0.06" material="color:#6b6252; roughness:0.9"></a-box>
-    <a-cone position="0 2.97 0.47" rotation="105 0 0" material="color:#b7a98c; roughness:0.9" geometry="primitive: cone; radiusBottom: 0.07; radiusTop: 0.015; height: 0.22; radialSegments: 8"></a-cone>
-    <a-cone position="-0.42 3.12 0" rotation="0 0 105" material="color:#b0a58e; roughness:0.9" geometry="primitive: cone; radiusBottom: 0.07; radiusTop: 0.01; height: 0.34; radialSegments: 8"></a-cone>
-    <a-cone position="0.42 3.12 0" rotation="0 0 -105" material="color:#b0a58e; roughness:0.9" geometry="primitive: cone; radiusBottom: 0.07; radiusTop: 0.01; height: 0.34; radialSegments: 8"></a-cone>
-    <a-torus position="-0.25 2.94 0.38" rotation="0 -18 0" radius="0.085" tube="0.022" material="color:#8a2f1c; roughness:0.9"></a-torus>
-    <a-torus position="0.25 2.94 0.38" rotation="0 18 0" radius="0.085" tube="0.022" material="color:#8a2f1c; roughness:0.9"></a-torus>
-    <a-box position="0 2.66 0.33" rotation="18 0 0" width="0.26" height="0.09" depth="0.14" material="color:#9a8f78; roughness:0.9"></a-box>
-    <a-cone class="fang" position="-0.135 2.86 0.44" material="color:#e8e2d0; roughness:0.5" geometry="primitive: cone; radiusBottom: 0.028; radiusTop: 0.008; height: 0.1; radialSegments: 6"></a-cone>
-    <a-cone class="fang" position="-0.045 2.87 0.45" material="color:#e8e2d0; roughness:0.5" geometry="primitive: cone; radiusBottom: 0.028; radiusTop: 0.008; height: 0.11; radialSegments: 6"></a-cone>
-    <a-cone class="fang" position="0.045 2.87 0.45" material="color:#e8e2d0; roughness:0.5" geometry="primitive: cone; radiusBottom: 0.028; radiusTop: 0.008; height: 0.11; radialSegments: 6"></a-cone>
-    <a-cone class="fang" position="0.135 2.86 0.44" material="color:#e8e2d0; roughness:0.5" geometry="primitive: cone; radiusBottom: 0.028; radiusTop: 0.008; height: 0.1; radialSegments: 6"></a-cone>
-    <a-box position="0 3.3 0.36" rotation="-28 0 0" width="0.05" height="0.17" depth="0.02" material="color:#7a2a1a; roughness:0.9"></a-box>
-    <!-- lank hair strands spilling from under the veil -->
-    <a-cone position="-0.34 3.3 0.16" rotation="168 0 18" material="color:#171310; roughness:1" geometry="primitive: cone; radiusBottom: 0.04; radiusTop: 0.008; height: 0.8; radialSegments: 6"></a-cone>
-    <a-cone position="0.34 3.3 0.16" rotation="168 0 -18" material="color:#171310; roughness:1" geometry="primitive: cone; radiusBottom: 0.04; radiusTop: 0.008; height: 0.8; radialSegments: 6"></a-cone>
-    <a-cone position="-0.2 3.42 0.3" rotation="160 0 8" material="color:#1d1915; roughness:1" geometry="primitive: cone; radiusBottom: 0.035; radiusTop: 0.008; height: 0.62; radialSegments: 6"></a-cone>
-    <a-cone position="0.2 3.42 0.3" rotation="160 0 -8" material="color:#1d1915; roughness:1" geometry="primitive: cone; radiusBottom: 0.035; radiusTop: 0.008; height: 0.66; radialSegments: 6"></a-cone>
-    <a-cone position="0 3.45 0.28" rotation="155 0 0" material="color:#171310; roughness:1" geometry="primitive: cone; radiusBottom: 0.038; radiusTop: 0.008; height: 0.58; radialSegments: 6"></a-cone>
-    <a-cone position="-0.38 3.28 -0.12" rotation="175 0 26" material="color:#1d1915; roughness:1" geometry="primitive: cone; radiusBottom: 0.04; radiusTop: 0.008; height: 0.72; radialSegments: 6"></a-cone>
-    <a-cone position="0.38 3.28 -0.12" rotation="175 0 -26" material="color:#1d1915; roughness:1" geometry="primitive: cone; radiusBottom: 0.04; radiusTop: 0.008; height: 0.72; radialSegments: 6"></a-cone>
-    <!-- rope belt + knotted strips, layered tattered overskirt + frayed hem -->
-    <a-torus position="0 1.62 0" rotation="90 0 0" radius="0.62" tube="0.045" material="color:#4a3a28; roughness:1"></a-torus>
-    <a-sphere position="0 1.6 0.64" radius="0.08" material="color:#4a3a28; roughness:1"></a-sphere>
-    <a-cone class="tex-cloth" position="-0.2 1.24 0.56" rotation="172 0 12" material="color:#8f8f87; roughness:1" geometry="primitive: cone; radiusBottom: 0.11; radiusTop: 0.02; height: 0.52; radialSegments: 6"></a-cone>
-    <a-cone class="tex-cloth" position="0.22 1.22 0.55" rotation="170 0 -14" material="color:#8f8f87; roughness:1" geometry="primitive: cone; radiusBottom: 0.11; radiusTop: 0.02; height: 0.55; radialSegments: 6"></a-cone>
-    <a-cylinder class="tex-cloth" position="0.03 0.95 0.02" rotation="0 0 2" geometry="primitive: cylinder; radiusTop: 0.4; radiusBottom: 0.68; height: 1.3" material="color:#6a6a64; roughness:1" cast-shadow="true"></a-cylinder>
-    <!-- hanging cloth strips around the torso: break the smooth cone silhouette -->
-    <a-plane class="tex-cloth" position="0 1.5 0.62" rotation="8 0 0" width="0.32" height="1.55" material="color:#7a7a74; roughness:1; side:DoubleSide"></a-plane>
-    <a-plane class="tex-cloth" position="0.44 1.45 0.44" rotation="10 45 0" width="0.26" height="1.4" material="color:#83837c; roughness:1; side:DoubleSide"></a-plane>
-    <a-plane class="tex-cloth" position="0.62 1.52 0" rotation="9 90 0" width="0.3" height="1.6" material="color:#74746c; roughness:1; side:DoubleSide"></a-plane>
-    <a-plane class="tex-cloth" position="0.44 1.45 -0.44" rotation="11 135 0" width="0.27" height="1.45" material="color:#7a7a74; roughness:1; side:DoubleSide"></a-plane>
-    <a-plane class="tex-cloth" position="0 1.52 -0.62" rotation="8 180 0" width="0.33" height="1.6" material="color:#83837c; roughness:1; side:DoubleSide"></a-plane>
-    <a-plane class="tex-cloth" position="-0.44 1.45 -0.44" rotation="10 -135 0" width="0.26" height="1.38" material="color:#74746c; roughness:1; side:DoubleSide"></a-plane>
-    <a-plane class="tex-cloth" position="-0.62 1.5 0" rotation="9 -90 0" width="0.31" height="1.52" material="color:#7a7a74; roughness:1; side:DoubleSide"></a-plane>
-    <a-plane class="tex-cloth" position="-0.44 1.45 0.44" rotation="11 -45 0" width="0.25" height="1.42" material="color:#83837c; roughness:1; side:DoubleSide"></a-plane>
-    <a-cone class="tex-cloth" position="0 0.3 0.78" rotation="165 0 0" material="color:#7c7c74; roughness:1" geometry="primitive: cone; radiusBottom: 0.3; radiusTop: 0.02; height: 0.85; radialSegments: 6"></a-cone>
-    <a-cone class="tex-cloth" position="0.71 0.28 0.24" rotation="150 0 -35" material="color:#7c7c74; roughness:1" geometry="primitive: cone; radiusBottom: 0.28; radiusTop: 0.02; height: 0.78; radialSegments: 6"></a-cone>
-    <a-cone class="tex-cloth" position="0.45 0.28 -0.62" rotation="-150 0 -20" material="color:#74746c; roughness:1" geometry="primitive: cone; radiusBottom: 0.32; radiusTop: 0.02; height: 0.9; radialSegments: 6"></a-cone>
-    <a-cone class="tex-cloth" position="-0.45 0.3 -0.62" rotation="-150 0 20" material="color:#74746c; roughness:1" geometry="primitive: cone; radiusBottom: 0.3; radiusTop: 0.02; height: 0.82; radialSegments: 6"></a-cone>
-    <a-cone class="tex-cloth" position="-0.71 0.28 0.24" rotation="150 0 35" material="color:#7c7c74; roughness:1" geometry="primitive: cone; radiusBottom: 0.26; radiusTop: 0.02; height: 0.74; radialSegments: 6"></a-cone>
-<!-- faint hellish light so he reads in fog at closer range -->
-    <a-light type="point" color="#ff7a26" intensity="0.5" distance="9" decay="2" position="0 2.7 1.1"></a-light>
-    </a-entity>
-  </a-entity>
-
+  <!-- Original reference-inspired horned Mahasona. Visual rig is independent of gameplay.
+       For an artist-authored GLB, see docs/MAHASONA-ASSETS.md. -->
+  <a-entity id="sohon" position="-10 0 -14" mahasona-model sohon-ai></a-entity>
   <!-- ============ PLAYER RIG (VR-ready: movement on rig, pose on camera) ============ -->
   <a-entity id="playerRig" position="0 0 13" player-move drum>
     <a-entity id="shakeRig" fear-effects ms-ui>
@@ -369,7 +276,7 @@
         <a-entity id="carried-lamp" position="0.28 -0.32 -0.55" lamp-oil>
           <a-sphere radius="0.07" scale="1 0.7 1" material="color:#8a6d3b; roughness:0.6; metalness:0.4"></a-sphere>
           <a-cone class="lamp-flame" position="0 0.11 0" material="color:#ffb43d; emissive:#ff8f1f; emissiveIntensity:2.4; transparent:true; opacity:0.95" geometry="primitive: cone; radiusBottom: 0.045; radiusTop: 0.01; height: 0.16; radialSegments: 24"></a-cone>
-          <a-light id="lamp-light" type="point" color="#ffb45e" intensity="1.1" distance="13" decay="2" position="0 0.15 0"></a-light>
+          <a-light id="lamp-light" type="point" color="#ffb45e" intensity="18" distance="13" decay="2" position="0 0.15 0"></a-light>
         </a-entity>
       </a-camera>
     </a-entity>
@@ -378,6 +285,19 @@
 
 <!-- ======================= DOM HUD / SCREENS ======================= -->
 <div id="vignette"></div>
+
+<details id="audio-settings">
+  <summary>Sound</summary>
+  <div class="sound-panel">
+    <label for="sound-master">Overall <input id="sound-master" type="range" min="0" max="1" step="0.01" value="0.78"></label>
+    <label for="sound-music">Music <input id="sound-music" type="range" min="0" max="1" step="0.01" value="0.48"></label>
+    <label for="sound-ambience">Environment <input id="sound-ambience" type="range" min="0" max="1" step="0.01" value="0.65"></label>
+    <label for="sound-effects">Creatures &amp; effects <input id="sound-effects" type="range" min="0" max="1" step="0.01" value="0.85"></label>
+    <label for="sound-muted">Mute <input id="sound-muted" type="checkbox"></label>
+    <p id="sound-status" role="status" aria-live="polite">Sound starts when you begin.</p>
+    <button id="sound-retry" type="button" hidden>Retry sound</button>
+  </div>
+</details>
 
 <div id="hud">
   <div id="crosshair"></div>
@@ -397,21 +317,27 @@
   <div id="toast"></div>
 </div>
 
-<div class="screen" id="title-screen">
-  <h1>MAHA SOHONA</h1>
-  <div class="sinhala">මහා සෝහොන</div>
-  <p>Night in the village cemetery. You are the apprentice healer: light the
-     <b>three ritual lamps</b> before your oil dies — and before <b>Maha Sohona</b>,
-     the great cemetery demon, reaches you. When the third lamp takes fire, dawn breaks.</p>
-  <div class="controls">
-    <b>W A S D</b> move &nbsp; <b>Mouse</b> look &nbsp; <b>E</b> light altar (look at it, close)<br>
-    <b>F</b> beat drum — pushes him back (6s cooldown) &nbsp; <b>R</b> restart<br>
-    Keep your lamp fed: stand at the ambalama or find clay oil pots.<br>
-    He is fastest when you are <i>not</i> looking at him. Keep him in your gaze… but you cannot watch everywhere.
-  </div>
-  <button id="begin-btn" type="button">Begin the night</button>
-  <p style="font-size:12px;color:#8a7f63">Best with sound on. Desktop or VR (Enter VR button, bottom-right).</p>
-</div>
+<main class="screen cover-screen" id="title-screen" aria-labelledby="cover-title">
+  <img class="cover-art" src="assets/cover/sohona-cover.svg" alt="A red horned demon stands before a full moon in a night cemetery." fetchpriority="high">
+  <div class="cover-shade" aria-hidden="true"></div>
+  <section class="cover-panel">
+    <h1 id="cover-title" lang="si">සොහොන</h1>
+    <p class="cover-en">Sohona</p>
+    <p class="cover-sub">The great cemetery demon walks tonight. Light three lamps before dawn, and do not look away.</p>
+    <dl class="cover-keys" aria-label="Controls">
+      <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Walk</dd>
+      <dt><kbd>Mouse</kbd></dt><dd>Look around</dd>
+      <dt><kbd>E</kbd></dt><dd>Light an altar</dd>
+      <dt><kbd>F</kbd></dt><dd>Beat the drum</dd>
+      <dt><kbd>R</kbd></dt><dd>Start over</dd>
+    </dl>
+    <div class="cover-actions">
+      <button id="begin-btn" type="button" disabled>Begin the night</button>
+      <span class="cover-hint">or press Enter</span>
+    </div>
+    <p id="cover-status" class="cover-foot" role="status">Preparing the cemetery?</p>
+  </section>
+</main>
 
 <div class="screen" id="win-screen">
   <h2>DAWN BREAKS</h2>
@@ -432,12 +358,18 @@
 <!-- components: load order = dependencies first -->
 <script src="js/game-state.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/audio-controls.js"></script>
 <script src="js/player-move.js"></script>
 <script src="js/textures.js"></script>
 <script src="js/indicators.js"></script>
 <script src="js/scenery.js"></script>
 <script src="js/lamp-oil.js"></script>
 <script src="js/altar.js"></script>
+<script src="js/character-geometry.js"></script>
+<script src="js/mahasona-face.js"></script>
+<script src="js/mahasona-body.js"></script>
+<script src="js/mahasona-model.js"></script>
+<script src="js/mahasona-gltf.js"></script>
 <script src="js/sohon-ai.js"></script>
 <script src="js/drum.js"></script>
 <script src="js/fear-effects.js"></script>

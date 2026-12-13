@@ -1,66 +1,63 @@
-/*
- * sohon-ai.js — Maha Sohona, the great cemetery demon.
- *
- * Behaviour (per the design brief):
- * - Roams slowly between waypoints far from the player.
- * - Within 26 m he hunts the player directly.
- * - LOOKING AT HIM (camera forward · direction-to-demon > 0.86, < 28 m,
- *   i.e. roughly "in your gaze in the fog") nearly freezes him — but
- *   you cannot light an altar while staring at him. Trade-off!
- * - Low lamp oil makes him bolder/faster; each lit altar weakens him.
- * - The drum (drum.js) shoves him back and stuns him briefly.
- * - Distance < 1.5 m = caught = game over.
- *
- * He glides through gravestones (he is, after all, a spirit) but is
- * clamped inside the cemetery boundary like the player.
- *
- * Model = primitives. SWAP POINT: replace the children of #sohon in
- * index.html with a GLB (kolam-style mask) — this component only
- * moves/rotates the entity, so nothing else needs to change.
+﻿/*
+ * Maha Sohona encounter director. Coordinates the original animated model
+ * through public state / speed / headYaw fields; movement stays on #sohon.
+ * Staring and the drum retain their original protective gameplay roles.
  */
 (function () {
   'use strict';
+  var TAU = Math.PI * 2;
+  function angleDelta(to, from) { return ((to - from + Math.PI * 3) % TAU) - Math.PI; }
 
   AFRAME.registerComponent('sohon-ai', {
     schema: {
-      roamSpeed: { type: 'number', default: 0.9 },
-      chaseSpeed: { type: 'number', default: 2.7 },
+      roamSpeed: { type: 'number', default: 0.93 },
+      stalkSpeed: { type: 'number', default: 1.35 },
+      chaseSpeed: { type: 'number', default: 3.55 },
       catchDistance: { type: 'number', default: 1.5 }
     },
 
     init: function () {
+      var THREE = AFRAME.THREE;
       this.cam = document.getElementById('playerCam');
       this.rig = document.getElementById('playerRig');
-      this.eyes = this.el.querySelectorAll('.demon-eye');
-      this.armL = this.el.querySelector('.demon-arm-l');
-      this.armR = this.el.querySelector('.demon-arm-r');
-      this.spawn = new AFRAME.THREE.Vector3(-10, 0, -14);
-      this.waypoint = new AFRAME.THREE.Vector3();
-      this.playerPos = new AFRAME.THREE.Vector3();
-      this.camPos = new AFRAME.THREE.Vector3();
-      this.fwd = new AFRAME.THREE.Vector3();
-      this.q = new AFRAME.THREE.Quaternion();
-      this.dir = new AFRAME.THREE.Vector3();
-      this.stunUntil = 0;      // elapsed ms (this.elapsedTime below)
-      this.elapsed = 0;        // ms, accumulated in tick (pause-safe-ish)
-      this.groundSpeed = 0;    // measured locomotion for footstep audio (m/s)
-      this.bobT = Math.random() * 10;
-      this.melting = false;    // dawn: sinking away after the win
-      this.pickWaypoint();
-
+      this.spawn = new THREE.Vector3(-10, 0, -14);
+      this.waypoint = new THREE.Vector3();
+      this.playerPos = new THREE.Vector3();
+      this.camPos = new THREE.Vector3();
+      this.fwd = new THREE.Vector3();
+      this.q = new THREE.Quaternion();
+      this.dir = new THREE.Vector3();
+      this.faceDir = new THREE.Vector3();
+      this.resetEncounter();
       var self = this;
       this.onReset = function () {
-        self.el.setAttribute('position', self.spawn.x + ' 0 ' + self.spawn.z);
-        self.el.setAttribute('rotation', '0 0 0');
-        self.el.setAttribute('scale', '1 1 1');
-        self.stunUntil = 0;
-        self.groundSpeed = 0;
-        self.melting = false;
-        self.pickWaypoint();
+        self.el.object3D.position.copy(self.spawn);
+        self.el.object3D.rotation.set(0, 0, 0);
+        self.el.object3D.scale.set(1, 1, 1);
+        self.el.setAttribute('visible', true);
+        self.resetEncounter();
       };
-      this.onWin = function () { self.melting = true; };
+      this.onWin = function () { self.melting = true; self.speed = 0; };
       window.addEventListener('ms-reset', this.onReset);
       window.addEventListener('ms-win', this.onWin);
+    },
+
+    resetEncounter: function () {
+      this.elapsed = 0;
+      this.stunUntil = 0;
+      this.melting = false;
+      this.phase = 'lurk';
+      this.phaseUntil = 3000;
+      this.nextRoarAt = 8000;
+      this.nextLurkAt = 15000;
+      this.unseenFor = 0;
+      this.state = 'lurk';
+      this.speed = 0;
+      this.headYaw = 0;
+      this.lookedLast = false;
+      this.attentionUntil = 0;
+      this.pickWaypoint();
+      if (window.MS) window.MS.demonState = this.state;
     },
 
     remove: function () {
@@ -69,114 +66,143 @@
     },
 
     pickWaypoint: function () {
-      var a = Math.random() * Math.PI * 2;
-      var r = 9 + Math.random() * 15;
+      var a = Math.random() * TAU, r = 10 + Math.random() * 13;
       this.waypoint.set(Math.cos(a) * r, 0, Math.sin(a) * r);
     },
 
-    /* Drum hit: shove away from the player + stun. Called by drum.js. */
+    setPhase: function (phase, duration) {
+      this.phase = phase;
+      this.phaseUntil = this.elapsed + (duration || 0);
+      if (phase === 'roar') {
+        this.nextRoarAt = this.elapsed + 16000;
+        this.attentionUntil = this.elapsed + 2200;
+        window.dispatchEvent(new CustomEvent('ms-demon-roar', {
+          detail: { distance: window.MS ? window.MS.demonDistance : 999 }
+        }));
+      }
+    },
+
+    /* Called by drum.js; knockback and stun work in every encounter phase. */
     applyDrum: function (fromPos) {
       var p = this.el.object3D.position;
       this.dir.subVectors(p, fromPos); this.dir.y = 0;
       if (this.dir.lengthSq() < 0.001) this.dir.set(1, 0, 0);
       this.dir.normalize();
       p.addScaledVector(this.dir, 4.5);
-      // clamp inside the cemetery
-      var rad = Math.sqrt(p.x * p.x + p.z * p.z);
-      if (rad > 26) { p.x *= 26 / rad; p.z *= 26 / rad; }
+      this.clampPosition(p);
       this.stunUntil = this.elapsed + 2600;
-      this.groundSpeed = 0;
+      this.setPhase('stalk');
+      this.state = 'stunned';
+      this.speed = 0;
+      this.nextRoarAt = Math.max(this.nextRoarAt, this.elapsed + 5000);
       this.pickWaypoint();
+    },
+
+    clampPosition: function (p) {
+      var radius = Math.sqrt(p.x * p.x + p.z * p.z);
+      if (radius > 26) { p.x *= 26 / radius; p.z *= 26 / radius; }
     },
 
     tick: function (time, dtMs) {
       var MS = window.MS;
-      if (!MS) return;
-      var dt = Math.min(dtMs / 1000, 0.05);
-      this.elapsed += dtMs;
-      this.bobT += dt;
+      if (!MS || !this.cam || !this.rig) return;
+      var dt = Math.min((dtMs || 0) / 1000, 0.05);
       var pos = this.el.object3D.position;
-
-      // Dawn melt-away (after win): sink + shrink over a few seconds.
       if (this.melting) {
         pos.y -= dt * 0.7;
-        var s = Math.max(0.05, this.el.getAttribute('scale').x - dt * 0.3);
-        this.el.setAttribute('scale', s + ' ' + s + ' ' + s);
-        if (pos.y < -3.4) this.el.setAttribute('visible', 'false');
+        var s = Math.max(0.05, this.el.object3D.scale.x - dt * 0.3);
+        this.el.object3D.scale.setScalar(s);
+        if (pos.y < -3.4) this.el.setAttribute('visible', false);
         return;
       }
-      if (!MS.playing) return;
-
+      if (!MS.playing) { this.speed = 0; return; }
+      // Active simulation time prevents a tab-resume from skipping a warning.
+      this.elapsed += dt * 1000;
       this.rig.object3D.getWorldPosition(this.playerPos);
       this.cam.object3D.getWorldPosition(this.camPos);
-      var dist = pos.distanceTo(this.playerPos);
-      MS.demonDistance = dist;
-
-      // --- are you looking at him? ---
       this.dir.subVectors(pos, this.camPos); this.dir.y = 0;
-      var distH = this.dir.length();
+      var dist = this.dir.length();
+      MS.demonDistance = dist;
       this.dir.normalize();
-      // forward from quaternion (getWorldDirection on a-camera proved unreliable)
       this.cam.object3D.getWorldQuaternion(this.q);
-      this.fwd.set(0, 0, -1).applyQuaternion(this.q); this.fwd.y = 0; this.fwd.normalize();
-      var stare = Math.max(0, this.fwd.dot(this.dir)); // 1 = dead ahead
+      this.fwd.set(0, 0, -1).applyQuaternion(this.q);
+      this.fwd.y = 0; this.fwd.normalize();
+      var stare = Math.max(0, this.fwd.dot(this.dir));
       MS.demonStare = stare;
-      var lookedAt = stare > 0.86 && distH < 28;
+      var lookedAt = stare > 0.86 && dist < 28;
       var stunned = this.elapsed < this.stunUntil;
+      this.unseenFor = lookedAt ? 0 : this.unseenFor + dt;
+      if (lookedAt && !this.lookedLast) this.attentionUntil = this.elapsed + 1500;
+      this.lookedLast = lookedAt;
 
-      // --- choose target + speed ---
-      var target, speed;
-      if (distH < 26) {
-        target = this.playerPos;
-        // Bolder when your lamp oil is low; weaker per lit altar.
-        var oilFactor = MS.oil < 50 ? 1 + (0.5 - MS.oil / 100) * 0.7 : 1.0;
-        var altarFactor = 1 - MS.altarsLit * 0.16;
-        speed = this.data.chaseSpeed * oilFactor * altarFactor;
-      } else {
-        target = this.waypoint;
-        speed = this.data.roamSpeed * (1 - MS.altarsLit * 0.1);
-        if (pos.distanceTo(this.waypoint) < 1.2) this.pickWaypoint();
-      }
-      if (lookedAt) speed *= 0.1;        // your gaze pins him, mostly
-      if (stunned) speed = 0;
-
-      var previousX = pos.x, previousZ = pos.z;
-      if (speed > 0) {
-        this.dir.subVectors(target, pos); this.dir.y = 0;
-        if (this.dir.lengthSq() > 0.0001) {
-          this.dir.normalize();
-          pos.addScaledVector(this.dir, speed * dt);
-          var rad = Math.sqrt(pos.x * pos.x + pos.z * pos.z);
-          if (rad > 26) { pos.x *= 26 / rad; pos.z *= 26 / rad; }
+      // A visible, audible wind-up always precedes a chase burst.
+      if (!stunned) {
+        if (dist >= 26) {
+          if (this.phase !== 'roam') this.setPhase('roam');
+        } else if (this.phase === 'roam') {
+          this.setPhase('lurk', 2200);
+        } else if (this.phase === 'lurk' && this.elapsed >= this.phaseUntil) {
+          this.setPhase('stalk');
+        } else if (this.phase === 'roar' && this.elapsed >= this.phaseUntil) {
+          this.setPhase('chase', 4000);
+        } else if (this.phase === 'chase' && this.elapsed >= this.phaseUntil) {
+          this.setPhase('stalk'); this.nextLurkAt = this.elapsed + 4500;
+        } else if (this.phase === 'stalk') {
+          if (this.elapsed >= this.nextRoarAt && this.unseenFor > 0.7 && dist < 20) {
+            this.setPhase('roar', 1550);
+          } else if (this.elapsed >= this.nextLurkAt && dist > 7) {
+            this.setPhase('lurk', 2600);
+            this.nextLurkAt = this.elapsed + 15000;
+          }
         }
       }
 
-      this.groundSpeed = dt > 0 ? Math.hypot(pos.x - previousX, pos.z - previousZ) / dt : 0;
+      var oilFactor = MS.oil < 50 ? 1 + (0.5 - MS.oil / 100) * 0.7 : 1;
+      var altarFactor = 1 - MS.altarsLit * 0.16;
+      var target = this.phase === 'roam' ? this.waypoint : this.playerPos;
+      var speed = this.phase === 'chase' ? this.data.chaseSpeed :
+        this.phase === 'stalk' ? this.data.stalkSpeed :
+        this.phase === 'roam' ? this.data.roamSpeed : 0;
+      speed *= oilFactor * altarFactor;
+      if (lookedAt) speed *= 0.1;
+      if (stunned) speed = 0;
+      this.speed = speed;
+      this.state = stunned ? 'stunned' :
+        lookedAt && speed > 0 ? 'pinned' : this.phase;
+      MS.demonState = this.state;
 
-      // --- face what matters: movement dir, or the player when close ---
-      var faceTarget = distH < 12 ? this.playerPos : target;
-      var toFace = new AFRAME.THREE.Vector3().subVectors(faceTarget, pos);
-      if (toFace.lengthSq() > 0.001) {
-        var targetYaw = Math.atan2(toFace.x, toFace.z) * 180 / Math.PI;
-        var cur = this.el.getAttribute('rotation').y;
-        var diff = ((targetYaw - cur + 540) % 360) - 180;
-        this.el.setAttribute('rotation', '0 ' + (cur + diff * Math.min(1, dt * 3)) + ' 0');
+      if (this.phase === 'roam' && pos.distanceTo(this.waypoint) < 1.2) this.pickWaypoint();
+      if (speed > 0) {
+        this.dir.subVectors(target, pos); this.dir.y = 0;
+        var remaining = this.dir.length();
+        if (remaining > 0.0001) {
+          this.dir.multiplyScalar(1 / remaining);
+          pos.addScaledVector(this.dir, Math.min(speed * dt, remaining));
+          this.clampPosition(pos);
+        }
+      }
+      pos.y = 0; // footsteps stay grounded; the model supplies weighted gait.
+
+      // Body follows slowly; an independent fast head turn notices the player.
+      var faceTarget = dist < 16 ? this.playerPos : target;
+      this.faceDir.subVectors(faceTarget, pos); this.faceDir.y = 0;
+      if (this.faceDir.lengthSq() > 0.0001) {
+        var desiredYaw = Math.atan2(this.faceDir.x, this.faceDir.z);
+        var yaw = this.el.object3D.rotation.y;
+        var turnRate = this.phase === 'chase' ? 4.5 : 1.7;
+        // A lurking figure holds its silhouette until its head turns.
+        if (this.state !== 'lurk' && this.state !== 'stunned') {
+          yaw += angleDelta(desiredYaw, yaw) * (1 - Math.exp(-dt * turnRate));
+          this.el.object3D.rotation.y = yaw;
+        }
+        var headTarget = (lookedAt || dist < 10 || this.elapsed < this.attentionUntil)
+          ? Math.max(-0.85, Math.min(0.85, angleDelta(desiredYaw, yaw)))
+          : Math.sin(this.elapsed * 0.00048) * 0.22;
+        var headRate = this.elapsed < this.attentionUntil ? 19 : 4;
+        this.headYaw += (headTarget - this.headYaw) * (1 - Math.exp(-dt * headRate));
       }
 
-      // --- hover glide + eye glow pulse (brighter when closer) ---
-      pos.y = 0.1 + Math.sin(this.bobT * 1.4) * 0.07;
-      // arms sway as he glides (opposite phases, hanging from shoulder pivots)
-      var sway = Math.sin(this.bobT * 1.15) * 4;
-      if (this.armL) this.armL.setAttribute('rotation', sway.toFixed(1) + ' 0 -14');
-      if (this.armR) this.armR.setAttribute('rotation', (-sway).toFixed(1) + ' 0 14');
-      var glow = 2.2 + (1 - Math.min(1, distH / 26)) * 2.2 +
-                 Math.sin(this.bobT * 5) * 0.35;
-      for (var i = 0; i < this.eyes.length; i++) {
-        this.eyes[i].setAttribute('material', 'emissiveIntensity', glow.toFixed(2));
-      }
-
-      // --- caught! ---
-      if (distH < this.data.catchDistance && !stunned) MS.gameOver();
+      if (dist < this.data.catchDistance && !stunned) MS.gameOver();
     }
   });
 })();
