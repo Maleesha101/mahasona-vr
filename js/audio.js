@@ -1,20 +1,18 @@
 /*
- * audio.js — ALL sound is synthesised with the Web Audio API.
- * No audio files. Browser autoplay rules: the context is created/
+ * audio.js — background music and synthesised effects share a Web Audio context.
+ * Browser autoplay rules: the context is created/
  * resumed from the "Begin the night" click (ui.js -> MSAudio.ensure()).
  *
  * Layers:
- *   wind      looped noise -> bandpass, slow LFO (drafty cemetery)
+ *   music     gameplay loop crossfades into morning ambience at sunrise
+ *   approach  head-relative 3D ghost loop, louder at close range
+ *   footsteps ground-level 3D loop, cadence follows measured movement
  *   crickets  tiny high chirps, irregular bursts
  *   heartbeat two low thumps; rate + volume follow MS.fear (update())
  *   growl     very low saw swell that rises as the demon closes in
  *   drumHit   membrane drum: pitch-dropping sine + noise skin slap
  *   altarChime invented soft bell notes (NOT a real chant/mantra)
  *   dawnAmbience gentle high chirps after the win
- *
- * SWAP POINT: to use real recordings later, replace the synth methods
- * below with HTMLAudioElement/buffer playback — callers (drum.js,
- * altar.js, fear-effects.js) only use the MSAudio.* interface.
  */
 (function () {
   'use strict';
@@ -22,7 +20,14 @@
   var A = {
     ctx: null, master: null, started: false,
     heartTimer: 0, cricketTimer: 0, birdTimer: 0,
-    dawnMode: false
+    dawnMode: false,
+    morningAmbience: { volume: 0.50 },
+    lampIgnite: { volume: 0.70 },
+    ghostApproach: { rangeMeters: 18, minVolume: 0.04, maxVolume: 0.65 },
+    ghostFootsteps: {
+      rangeMeters: 22, minVolume: 0.03, maxVolume: 0.70,
+      minPlaybackRate: 0.75, maxPlaybackRate: 1.50
+    }
   };
 
   function noiseBuffer(ctx) {
@@ -33,6 +38,201 @@
     return buf;
   }
 
+  function loadBuffer(ctx, path) {
+    return fetch(path).then(function (response) {
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      return response.arrayBuffer();
+    }).then(function (data) { return ctx.decodeAudioData(data); });
+  }
+
+  // Update active one-shots in the same camera-relative space as the ghost layers.
+  var ignitionVoices = new Set();
+
+  function setupLampIgnition(ctx) {
+    var offset = new AFRAME.THREE.Vector3();
+    var run = 0;
+    var recording = loadBuffer(ctx, 'assets/sounds/lamp-ignite.mp3')
+      .catch(function (error) { console.warn('Lamp ignition sound unavailable:', error); });
+
+    window.addEventListener('ms-reset', function () {
+      run++;
+      ignitionVoices.forEach(function (voice) { voice.source.stop(); });
+    });
+
+    window.addEventListener('ms-altar-lit', function (event) {
+      var altar = document.getElementById('altar-' + event.detail.index);
+      var flame = altar && altar.querySelector('.flame');
+      var activationRun = run;
+      recording.then(function (buffer) {
+        if (!buffer || !flame || activationRun !== run) return;
+        var source = ctx.createBufferSource();
+        var panner = ctx.createPanner();
+        var gain = ctx.createGain();
+        source.buffer = buffer;
+        panner.panningModel = 'HRTF';
+        gain.gain.value = A.lampIgnite.volume;
+        source.connect(panner);
+        panner.connect(gain);
+        gain.connect(A.master);
+
+        var voice = { source: source, update: function () {
+          flame.object3D.getWorldPosition(offset);
+          altar.sceneEl.camera.worldToLocal(offset);
+          panner.positionX.value = offset.x;
+          panner.positionY.value = offset.y;
+          panner.positionZ.value = offset.z;
+        } };
+        voice.update();
+        ignitionVoices.add(voice);
+        source.onended = function () {
+          ignitionVoices.delete(voice);
+          source.disconnect();
+          panner.disconnect();
+          gain.disconnect();
+        };
+        source.start();
+      });
+    });
+  }
+
+  function createGhostLoop(ctx, buffer, emitter, settingsKey, getPlaybackRate) {
+    var offset = new AFRAME.THREE.Vector3();
+    var panner = ctx.createPanner();
+    panner.panningModel = 'HRTF';
+    panner.rolloffFactor = 0; // The proximity gain handles distance attenuation.
+    var gain = ctx.createGain();
+    gain.gain.value = 0;
+    panner.connect(gain);
+    gain.connect(A.master);
+    var source = null;
+    var stopping = false;
+
+    function fadeOut() {
+      if (!source || stopping) return;
+      stopping = true;
+      gain.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+      source.stop(ctx.currentTime + 0.12);
+    }
+
+    ['ms-reset', 'ms-game-over', 'ms-win'].forEach(function (event) {
+      window.addEventListener(event, fadeOut);
+    });
+
+    return function (playing) {
+      var camera = emitter && emitter.sceneEl.camera;
+      if (!playing || !camera) { fadeOut(); return; }
+      // Express the emitter in the active camera's frame (including headset pose).
+      emitter.object3D.getWorldPosition(offset);
+      camera.worldToLocal(offset);
+      var distance = offset.length();
+      var settings = A[settingsKey];
+      if (distance >= settings.rangeMeters) { fadeOut(); return; }
+      var rate = getPlaybackRate ? getPlaybackRate(emitter, settings) : 1;
+      if (rate <= 0) { fadeOut(); return; }
+      if (stopping) return; // Finish the release before starting a fresh loop.
+
+      panner.positionX.value = offset.x;
+      panner.positionY.value = offset.y;
+      panner.positionZ.value = offset.z;
+      if (!source) {
+        source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+        source.playbackRate.value = rate;
+        source.connect(panner);
+        gain.gain.setValueAtTime(0, ctx.currentTime);
+        source.onended = function () {
+          source.disconnect();
+          source = null;
+          stopping = false;
+        };
+        source.start();
+      }
+      if (getPlaybackRate) source.playbackRate.setTargetAtTime(rate, ctx.currentTime, 0.12);
+      var proximity = 1 - distance / settings.rangeMeters;
+      var volume = settings.minVolume + proximity * (settings.maxVolume - settings.minVolume);
+      gain.gain.setTargetAtTime(volume, ctx.currentTime, 0.08);
+    };
+  }
+
+  function footstepRate(ghost, settings) {
+    var ai = ghost.components['sohon-ai'];
+    if (!ai || !ai.groundSpeed) return 0;
+    var fraction = Math.min(1, ai.groundSpeed / Math.max(0.01, ai.data.chaseSpeed));
+    return settings.minPlaybackRate + fraction * (settings.maxPlaybackRate - settings.minPlaybackRate);
+  }
+
+  function setupMusic(ctx) {
+    var crossfadeSeconds = 3;
+    var night = { source: null };
+    var morning = { source: null };
+
+    function start(track, volume, fadeSeconds) {
+      if (!track.buffer || track.source) return;
+      var source = ctx.createBufferSource();
+      var gain = ctx.createGain();
+      var now = ctx.currentTime;
+      gain.gain.value = fadeSeconds ? 0 : volume;
+      if (fadeSeconds) {
+        gain.gain.setValueAtTime(0, now);
+        gain.gain.linearRampToValueAtTime(volume, now + fadeSeconds);
+      }
+      source.buffer = track.buffer;
+      source.loop = true;
+      source.connect(gain);
+      gain.connect(A.master);
+      track.source = source;
+      track.gain = gain;
+      source.onended = function () {
+        source.disconnect();
+        gain.disconnect();
+        if (track.source === source) track.source = null;
+      };
+      source.start(now);
+    }
+
+    function stop(track) {
+      if (track.source) track.source.stop();
+      track.source = null;
+    }
+
+    function sync() {
+      var MS = window.MS;
+      if (MS.playing) start(night, 0.3, 0);
+      else if (!MS.won) stop(night);
+      if (A.dawnMode && MS.won && MS.altarsLit === MS.altarsTotal) {
+        start(morning, A.morningAmbience.volume, crossfadeSeconds);
+      }
+    }
+
+    function preload(track, path) {
+      loadBuffer(ctx, path).then(function (buffer) {
+        track.buffer = buffer;
+        sync(); // A decode can finish after victory, loss, or a restart.
+      }).catch(function (error) { console.warn('Audio unavailable:', path, error); });
+    }
+
+    A.startSunriseMusic = function () {
+      if (night.source) {
+        var now = ctx.currentTime;
+        night.gain.gain.setValueAtTime(night.gain.gain.value, now);
+        night.gain.gain.linearRampToValueAtTime(0, now + crossfadeSeconds);
+        night.source.stop(now + crossfadeSeconds);
+      }
+      sync();
+    };
+
+    function stopMusic() {
+      stop(night);
+      stop(morning);
+    }
+    window.addEventListener('ms-game-over', stopMusic);
+    window.addEventListener('ms-reset', stopMusic);
+    A.updateMusic = sync;
+    preload(night, 'assets/sounds/background-music.mp3');
+    preload(morning, 'assets/sounds/morning-ambience.mp3');
+  }
+
   A.ensure = function () {
     if (A.ctx) { if (A.ctx.state === 'suspended') A.ctx.resume(); return; }
     var AC = window.AudioContext || window.webkitAudioContext;
@@ -41,22 +241,23 @@
     A.master = ctx.createGain(); A.master.gain.value = 0.85;
     A.master.connect(ctx.destination);
     A.noise = noiseBuffer(ctx);
+    setupLampIgnition(ctx);
 
-    // --- wind ---
-    var windSrc = ctx.createBufferSource();
-    windSrc.buffer = A.noise; windSrc.loop = true;
-    var windFilter = ctx.createBiquadFilter();
-    windFilter.type = 'bandpass'; windFilter.frequency.value = 380; windFilter.Q.value = 0.6;
-    var windGain = ctx.createGain(); windGain.gain.value = 0.045;
-    var lfo = ctx.createOscillator(); lfo.frequency.value = 0.07;
-    var lfoGain = ctx.createGain(); lfoGain.gain.value = 140;
-    lfo.connect(lfoGain); lfoGain.connect(windFilter.frequency);
-    var lfo2 = ctx.createOscillator(); lfo2.frequency.value = 0.11;
-    var lfo2Gain = ctx.createGain(); lfo2Gain.gain.value = 0.018;
-    lfo2.connect(lfo2Gain); lfo2Gain.connect(windGain.gain);
-    windSrc.connect(windFilter); windFilter.connect(windGain); windGain.connect(A.master);
-    windSrc.start(); lfo.start(); lfo2.start();
-    A.windGain = windGain;
+    setupMusic(ctx);
+
+    loadBuffer(ctx, 'assets/sounds/ghost-approach.mp3')
+      .then(function (buffer) {
+        var mouth = document.querySelector('#sohon .demon-mouth');
+        A.updateGhostApproach = createGhostLoop(ctx, buffer, mouth, 'ghostApproach');
+      })
+      .catch(function (error) { console.warn('Ghost approach sound unavailable:', error); });
+
+    loadBuffer(ctx, 'assets/sounds/ghost-footsteps.mp3')
+      .then(function (buffer) {
+        var ghost = document.getElementById('sohon');
+        A.updateGhostFootsteps = createGhostLoop(ctx, buffer, ghost, 'ghostFootsteps', footstepRate);
+      })
+      .catch(function (error) { console.warn('Ghost footsteps unavailable:', error); });
 
     // --- demon growl (gain driven by fear in update()) ---
     var gOsc = ctx.createOscillator(); gOsc.type = 'sawtooth'; gOsc.frequency.value = 52;
@@ -135,7 +336,11 @@
     }
   };
 
-  A.dawnAmbience = function () { A.dawnMode = true; };
+  A.dawnAmbience = function () {
+    if (A.dawnMode) return;
+    A.dawnMode = true;
+    if (A.startSunriseMusic) A.startSunriseMusic();
+  };
 
   /* Called every frame by ui.js. dt in seconds. */
   A.update = function (dt) {
@@ -143,6 +348,10 @@
     var MS = window.MS;
     var fear = MS ? (MS.fear || 0) : 0;
     var playing = MS && MS.playing;
+    A.updateMusic();
+    ignitionVoices.forEach(function (voice) { voice.update(); });
+    if (A.updateGhostApproach) A.updateGhostApproach(playing);
+    if (A.updateGhostFootsteps) A.updateGhostFootsteps(playing);
 
     // heartbeat: ~55 bpm calm -> ~150 bpm terrified
     A.heartTimer -= dt;
@@ -180,10 +389,6 @@
       }
     }
 
-    // wind dies down at dawn
-    if (A.windGain) {
-      A.windGain.gain.setTargetAtTime(A.dawnMode ? 0.015 : 0.045, A.ctx.currentTime, 1.5);
-    }
   };
 
   window.MSAudio = A;
