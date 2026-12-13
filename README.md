@@ -14,11 +14,14 @@ assets. The horror sound system plays 17 original locally generated WAV files
 through Web Audio, with spatial creature sounds, footsteps, howls, ambience,
 heartbeat, scare effects and adaptive music. No dialogue or human voices.
 
-Mahasona now has an approximately 2.5 m muscular bear-headed body, black fur,
-scarred skin, red eyes, claws and a torn black wrap with a red sash. He breathes,
+Mahasona follows the supplied red horned reference: an approximately 2.5 m
+muscular body, curled horns, swept black hair, a wide grin, green eyes and a
+short black waist wrap. He breathes,
 stalks, holds still and roars before short running chases. See
 [character details and production GLB integration](docs/MAHASONA-ASSETS.md)
 for the visual limitations, asset specifications and integration instructions.
+The opening screen uses the supplied Sohona cover illustration and Sinhala
+title. Start with the button or Enter; artwork and licensed fonts are local.
 See [the sound system](docs/AUDIO.md) for asset provenance, mixing and validation.
 
 ## How to run
@@ -57,6 +60,8 @@ assets/
                          locally so the game runs offline + on any host
   models/                ← drop future GLB models here (see NEXT STEPS)
   audio/                 17 original PCM WAVs, manifest and CC0 provenance
+  cover/                 supplied opening artwork as self-contained SVG
+  fonts/                 local cover fonts and their OFL license texts
 js/
   game-state.js   shared MS state, HUD refs, win/lose/reset flow, R key
   player-move.js  WASD on the camera rig, circle colliders, world bounds
@@ -69,7 +74,10 @@ js/
                   and a sparkle over oil pots (fog-exempt sprites)
   lamp-oil.js     carried lamp: oil drain/refill, flicker; oil-pot pickup
   altar.js        look + E interaction, flame/light, ms-altar-lit event
-  mahasona-model.js original articulated character, PBR maps, fur, gait + roar
+  character-geometry.js original implicit surfaces, smooth lofts and curved tubes
+  mahasona-face.js horned face, modeled grin, eyes, hair and goatee
+  mahasona-body.js red muscular body, grasping hands, legs and waist wrap
+  mahasona-model.js articulated animation, PBR maps, gait contacts + roar
   mahasona-gltf.js  optional artist-authored GLB + animation clip adapter
   sohon-ai.js     lurk/stalk/roar/chase, look-based freeze, catch = game over
   drum.js         F key, cooldown, pushback+stun via sohon-ai.applyDrum()
@@ -82,6 +90,8 @@ js/
 scripts/
   test-game.mjs   Chrome/Edge smoke test (script/asset errors = fail)
   test-audio.mjs  actual waveform/mix/spatial audio and lifecycle checks
+  test-cover.mjs  desktop/mobile cover, local fonts and button/Enter start
+  preview-character.mjs neutral studio turntable and cemetery previews
   generate-audio.py reproducible original audio generator + WAV validation
 docs/
   MAHASONA-ASSETS.md character implementation, budgets, external asset guide
@@ -100,6 +110,8 @@ Keep the static server running in one terminal. In another terminal:
 npm ci --prefix scripts                # pinned tooling; system Chrome/Edge
 node scripts/test-game.mjs             # gameplay checks + screenshots
 npm --prefix scripts run test:audio    # waveform + mixed-output audio checks
+npm --prefix scripts run test:cover    # opening screen and real game start
+npm --prefix scripts run preview:character # front/side/back/studio captures
 python scripts/generate-audio.py --check # verify existing WAVs/manifest
 ```
 
@@ -148,8 +160,8 @@ headset browser), then *Enter VR* to look around in-headset.
   are mocked.
 - **No dialogue, human voices, real mantras or thovil chants.** Creature calls,
   environmental sounds, music and the generic altar bells are original DSP.
-- Visual inspiration: the requested bear-headed Mahasona interpretation,
-  wrapped black clothing and red sash, areca-leaf decorations at the ambalama,
+- Visual inspiration: the supplied red horned demon interpretation,
+  wrapped black clothing, areca-leaf decorations at the ambalama,
   oil lamps, betel-leaf trays, banyan tree, stone paths and night fog.
 - Sinhala is used sparingly and simply in the UI: මහා සෝහොන ("Maha Sohona")
   on the title screen and උදෑසන තෙක් ("until dawn") on the win screen.
@@ -182,13 +194,13 @@ headset browser), then *Enter VR* to look around in-headset.
 - **Graphics pass**: ACES tone mapping, hemisphere fill, canvas-painted
   albedo textures (no image files), star field + moon halo (fade at dawn),
   fireflies and slow ground-mist planes. Still 100% procedural.
-- **Mahasona redesign**: an original bear head and muscular humanoid rig replace
-  the mask and hovering robe. Shared skin/cloth/bump/fur textures, a moving jaw,
-  weighted gait and fixed red eyes cost about 24.4k triangles and 22 mesh batches.
-  Fur detail is hidden at distance. The lamp reveals close surface detail with
-  slow, mild brightness drift. HRTF voices follow the character in world space;
-  camera shake and rapid fear flicker are removed. The optional `mahasona-gltf`
-  adapter supports a future sculpted/skinned character without replacing AI.
+- **Reference-based Mahasona**: a solid 3D red figure with curved horns, swept
+  hair, expressive eyes, a wide modeled grin, muscular torso, grasping hands
+  and a short black wrap. Smooth implicit surfaces and curved lofts replace
+  continuous anatomy. Approximately 39.4k triangles, 29 meshes
+  and four small shared textures; geometry is generated once at startup.
+  Breathing, gait, roar, head attention and synchronized footfalls use the
+  existing rig. The supplied cover is isolated from gameplay styles and assets.
 - **A-Frame 1.7 gotchas found by testing** (save yourself the debugging):
   `a-cone`'s `radius` attribute is ignored — use
   `geometry="primitive: cone; radiusBottom: …; radiusTop: …"` (same for

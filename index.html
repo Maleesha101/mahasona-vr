@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MAHA SOHONA — Light the lamps before dawn</title>
 <link rel="icon" href="data:,">
+<link rel="preload" href="assets/cover/sohona-cover.svg" as="image">
 <!--
   MAHA SOHONA — a short first-person horror survival game in a Sinhala
   village cemetery. Apprentice ritual healer. 3 altars. 1 demon. Dawn.
@@ -83,6 +84,7 @@
   #sound-status { color:#b8ab8a; font-size:12px; margin:9px 0 0; }
   #sound-retry { background:#241a0d; color:#f2d9a0; border:1px solid #c9a84c; padding:5px 10px; cursor:pointer; }
 </style>
+<link rel="stylesheet" href="css/cover.css">
 </head>
 <body>
 
@@ -260,7 +262,7 @@
     <a-cylinder position="0 0.62 0" geometry="primitive: cylinder; radiusTop: 0.16; radiusBottom: 0.22; height: 0.18" material="color:#75502e; roughness:0.9"></a-cylinder>
   </a-entity>
 
-  <!-- Original bear-headed Mahasona. Visual rig is independent of gameplay.
+  <!-- Original reference-inspired horned Mahasona. Visual rig is independent of gameplay.
        For an artist-authored GLB, see docs/MAHASONA-ASSETS.md. -->
   <a-entity id="sohon" position="-10 0 -14" mahasona-model sohon-ai></a-entity>
   <!-- ============ PLAYER RIG (VR-ready: movement on rig, pose on camera) ============ -->
@@ -315,21 +317,27 @@
   <div id="toast"></div>
 </div>
 
-<div class="screen" id="title-screen">
-  <h1>MAHA SOHONA</h1>
-  <div class="sinhala">මහා සෝහොන</div>
-  <p>Night in the village cemetery. You are the apprentice healer: light the
-     <b>three ritual lamps</b> before your oil dies — and before <b>Maha Sohona</b>,
-     the great cemetery demon, reaches you. When the third lamp takes fire, dawn breaks.</p>
-  <div class="controls">
-    <b>W A S D</b> move &nbsp; <b>Mouse</b> look &nbsp; <b>E</b> light altar (look at it, close)<br>
-    <b>F</b> beat drum — pushes him back (6s cooldown) &nbsp; <b>R</b> restart<br>
-    Keep your lamp fed: stand at the ambalama or find clay oil pots.<br>
-    He is fastest when you are <i>not</i> looking at him. Keep him in your gaze… but you cannot watch everywhere.
-  </div>
-  <button id="begin-btn" type="button">Begin the night</button>
-  <p style="font-size:12px;color:#8a7f63">Best with sound on. Desktop or VR (Enter VR button, bottom-right).</p>
-</div>
+<main class="screen cover-screen" id="title-screen" aria-labelledby="cover-title">
+  <img class="cover-art" src="assets/cover/sohona-cover.svg" alt="A red horned demon stands before a full moon in a night cemetery." fetchpriority="high">
+  <div class="cover-shade" aria-hidden="true"></div>
+  <section class="cover-panel">
+    <h1 id="cover-title" lang="si">සොහොන</h1>
+    <p class="cover-en">Sohona</p>
+    <p class="cover-sub">The great cemetery demon walks tonight. Light three lamps before dawn, and do not look away.</p>
+    <dl class="cover-keys" aria-label="Controls">
+      <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Walk</dd>
+      <dt><kbd>Mouse</kbd></dt><dd>Look around</dd>
+      <dt><kbd>E</kbd></dt><dd>Light an altar</dd>
+      <dt><kbd>F</kbd></dt><dd>Beat the drum</dd>
+      <dt><kbd>R</kbd></dt><dd>Start over</dd>
+    </dl>
+    <div class="cover-actions">
+      <button id="begin-btn" type="button" disabled>Begin the night</button>
+      <span class="cover-hint">or press Enter</span>
+    </div>
+    <p id="cover-status" class="cover-foot" role="status">Preparing the cemetery?</p>
+  </section>
+</main>
 
 <div class="screen" id="win-screen">
   <h2>DAWN BREAKS</h2>
@@ -357,6 +365,9 @@
 <script src="js/scenery.js"></script>
 <script src="js/lamp-oil.js"></script>
 <script src="js/altar.js"></script>
+<script src="js/character-geometry.js"></script>
+<script src="js/mahasona-face.js"></script>
+<script src="js/mahasona-body.js"></script>
 <script src="js/mahasona-model.js"></script>
 <script src="js/mahasona-gltf.js"></script>
 <script src="js/sohon-ai.js"></script>

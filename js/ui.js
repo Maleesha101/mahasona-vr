@@ -47,14 +47,37 @@
       var self = this;
 
       // --- begin ---
-      grab('begin-btn').addEventListener('click', function () {
+      var beginButton = grab('begin-btn');
+      var scene = this.el.sceneEl;
+      function beginNight() {
+        if (MS.started || !scene.hasLoaded) return;
         if (window.MSAudio) window.MSAudio.ensure();
         MS.started = true;
-        self.titleScreen.style.display = 'none';
+        beginButton.disabled = true;
+        self.titleScreen.classList.add('cover-leaving');
+        self.titleScreen.setAttribute('aria-hidden', 'true');
+        setTimeout(function () { self.titleScreen.style.display = 'none'; }, 600);
         self.hud.style.display = 'block';
         MS.setPlaying(true);
         lockPointer(self.canvas);
+      }
+      beginButton.addEventListener('click', beginNight);
+      window.addEventListener('keydown', function (event) {
+        if ((event.code === 'Enter' || event.code === 'NumpadEnter') && !event.repeat && !MS.started &&
+            !beginButton.disabled && !(event.target.closest && event.target.closest('#audio-settings'))) {
+          event.preventDefault(); beginButton.click();
+        }
       });
+      function readyToBegin() {
+        if (MS.started) return;
+        beginButton.disabled = false;
+        var status = grab('cover-status');
+        if (status) status.textContent = 'Best with headphones. Desktop or VR — Enter VR at the bottom right.';
+      }
+      // Keep A-Frame's renderer/head tracking lifecycle intact. The existing
+      // MS.playing gate keeps all gameplay waiting until the cover is started.
+      if (scene.renderStarted) readyToBegin();
+      else scene.addEventListener('renderstart', readyToBegin, { once: true });
 
       // --- restart buttons ---
       [grab('win-restart-btn'), grab('lose-restart-btn')].forEach(function (btn) {

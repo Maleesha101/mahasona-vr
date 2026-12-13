@@ -48,7 +48,13 @@ try {
     if (response.status() >= 400) errors.push(`HTTP ${response.status()}: ${response.url()}`);
   });
   const wait = fn => page.waitForFunction(fn, { polling: 'raf', timeout: 30000 });
-  const shot = name => page.screenshot({ path: path.join(shots, name + '.png') });
+  const shot = async name => {
+    await page.evaluate(() => {
+      const scene=document.querySelector('a-scene');
+      if(scene?.hasLoaded&&scene.camera){scene.object3D.updateMatrixWorld(true);scene.renderer.render(scene.object3D,scene.camera);}
+    });
+    return page.screenshot({ path: path.join(shots, name + '.png') });
+  };
   const state = () => page.evaluate(() => ({
     playing: MS.playing, over: MS.over, won: MS.won, oil: MS.oil, altarsLit: MS.altarsLit
   }));
@@ -68,28 +74,70 @@ try {
   await page.click('#begin-btn');
   await wait(() => MS.playing && MS.time > 0.1);
   await page.evaluate(async () => { if (MSAudio.ready) await MSAudio.ready; });
+  // Simulate normal frame cadence independently of software WebGL speed.
+  // Real keyboard handlers, component ticks and audio still run; render the
+  // actual scene at screenshot checkpoints instead of burning CPU every frame.
+  await page.evaluate(() => {
+    const scene=document.querySelector('a-scene');
+    scene.renderer.setAnimationLoop(null);
+    window.__gameTestDriver=setInterval(()=>{
+      if(scene.isPlaying){scene.object3D.updateMatrixWorld(true);scene.tick(performance.now(),50);}
+    },50);
+  });
   check('Begin starts game', (await state()).playing);
   await protect();
 
   const model = await page.evaluate(() => {
     const c = document.getElementById('sohon').components['mahasona-model'];
     const box = new AFRAME.THREE.Box3().setFromObject(c.model);
-    let triangles = 0, meshes = 0, shadowCasters = 0;
+    let triangles = 0, meshes = 0, shadowCasters = 0, finite = true, invalidNormals = 0, clippedBoundaries = 0;
     const materials = new Set();
     c.model.traverse(o => {
       if (!o.isMesh) return;
       meshes++;
+      clippedBoundaries += o.userData.boundaryClipped || 0;
       if (o.castShadow) shadowCasters++;
       triangles += (o.geometry.index?.count || o.geometry.attributes.position?.count || 0) / 3 * (o.isInstancedMesh ? o.count : 1);
+      const positions = o.geometry.getAttribute('position'), normals = o.geometry.getAttribute('normal');
+      for (const value of positions.array) if (!Number.isFinite(value)) finite = false;
+      if (normals) for (let i = 0; i < normals.count; i++) {
+        const length = Math.hypot(normals.getX(i), normals.getY(i), normals.getZ(i));
+        if (!Number.isFinite(length) || length < 0.5 || length > 1.5) invalidNormals++;
+      }
       (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => materials.add(m));
     });
-    return { height: box.max.y - box.min.y, triangles, meshes, shadowCasters,
+    const named = name => c.model.getObjectByName(name);
+    const bounds = name => {
+      const object = named(name);
+      if (!object?.isMesh) return null;
+      object.geometry.computeBoundingBox();
+      const size = object.geometry.boundingBox.getSize(new AFRAME.THREE.Vector3());
+      return { x: size.x, y: size.y, z: size.z };
+    };
+    const leftHorn = bounds('curved-red-horn-left'), rightHorn = bounds('curved-red-horn-right');
+    const face = bounds('sculpted-demon-face');
+    const upperTeeth = bounds('upper-grin-teeth'), lowerTeeth = bounds('lower-grin-teeth');
+    const green = named('green-irises')?.material?.color;
+    const hair = named('black-swept-hair')?.material?.color;
+    const features = {
+      horns: [leftHorn, rightHorn].every(size => size && size.x > 0.12 && size.y > 0.23 && size.z > 0.025),
+      faceVolume: !!face && face.z > 0.15,
+      wideGrin: [upperTeeth, lowerTeeth].every(size => size && size.x > 0.20 && size.y > 0.02 && size.z > 0.02),
+      ivoryEyes: !!named('ivory-eyes'),
+      greenIrises: !!green && green.g > green.r && green.g > green.b,
+      blackHair: !!hair && Math.max(hair.r, hair.g, hair.b) < 0.15,
+      brows: !!named('black-angled-brows'),
+      goatee: !!named('black-goatee')
+    };
+    return { height: box.max.y - box.min.y, triangles, meshes, shadowCasters, finite, invalidNormals, clippedBoundaries, features,
       pbr: [...materials].some(m => m.isMeshStandardMaterial),
       joints: ['body', 'chest', 'head', 'jaw', 'armL', 'armR', 'legL', 'legR'].every(n => c.rig[n]), metrics: c.metrics };
   });
   check('articulated PBR character is approximately 2.5 m tall', model.joints && model.pbr && model.height > 2.25 && model.height < 2.85,
     `height=${model.height.toFixed(2)}m`);
   check('character geometry stays within VR budget', model.triangles < 40000 && model.shadowCasters > 0, JSON.stringify(model));
+  check('sculpted character has finite normals and unclipped surfaces', model.finite && model.invalidNormals === 0 && model.clippedBoundaries === 0);
+  check('reference horns, volumetric face, grin, eyes and hair are modeled in 3D', Object.values(model.features).every(Boolean), JSON.stringify(model.features));
 
   const glow = await page.evaluate(() => ({
     altar: document.getElementById('altar-1').components['altar-glow'].sprite?.visible,
@@ -176,8 +224,9 @@ try {
     const scene = document.querySelector('a-scene');
     const model = document.getElementById('sohon').components['mahasona-model'];
     model.onReset();
+    const grounded = Math.abs(new AFRAME.THREE.Box3().setFromObject(model.model).min.y) < 0.025;
     const restored = model.roar === 0 && model.phase === 0 && model.rig.head.rotation.y === 0 &&
-      model.rig.body.position.y === 0 && model.rig.legL.rotation.x === 0 && model.rig.jaw.rotation.x < 0.2;
+      grounded && model.rig.legL.rotation.x === 0 && model.rig.jaw.rotation.x < 0.2;
     scene.play();
     return restored;
   });

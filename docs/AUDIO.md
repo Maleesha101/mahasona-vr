@@ -96,7 +96,7 @@ Its report is saved under `scripts/shots/`. Headless checks cannot establish
 subjective sound quality or headset localization/comfort; listen in the target
 headset as part of release testing.
 
-Validated with **26/26 audio checks** and **23/23 gameplay checks** passing.
+Validated with **26/26 audio checks** and **25/25 gameplay checks** passing.
 All 17 WAVs decode to non-silent PCM; normal playback has no browser, script or
 asset errors. The intentional failed-load test verifies visible error recovery.
 Rendered output verifies directional timing, distance attenuation, mute silence

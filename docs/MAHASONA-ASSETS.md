@@ -5,18 +5,20 @@ JavaScript components and Web Audio. There is no build step. Gameplay and VR
 head tracking remain on the existing player rig. The character's world position,
 stare protection, drum interaction and catch radius remain owned by `sohon-ai`.
 
-No reference image was available in the implementation session. The new design
-follows the supplied bear-headed Sri Lankan Mahasona description: muscular
-humanoid proportions, black head/neck/back fur, red eyes, fangs, oversized clawed
-hands, dark scarred skin, torn black wrapped clothing and a red waist sash.
-It is a fictional interpretation, not a claim of one definitive traditional form.
+The current character follows the subsequently supplied red horned illustration:
+red muscular skin, two curved red horns, swept black hair, large brows and ears,
+a long nose, wide toothy grin, green irises, oversized grasping hands, bare feet
+and a short black waist wrap. It is a reference-inspired fictional depiction,
+not a claim of one definitive traditional form.
 
 ## What is implemented
 
-- An original approximately **2.5 m** character in `js/mahasona-model.js`.
-  Smooth curved surfaces, textured skin with pores/scars and bump relief,
-  physically based roughness, cutout fur and an articulated jaw/limb hierarchy
-  replace the old hovering mask and grey robe. Feet now move in a weighted gait.
+- An original approximately **2.5 m** character with solid modeled facial
+  features. `character-geometry.js` builds smooth implicit surfaces, lofts and
+  curved tubes; `mahasona-face.js` and `mahasona-body.js` author the appearance.
+  `mahasona-model.js` retains the animated rig and audio contact events.
+  Skin pores, roughness, horn sheen, hair detail and cloth weave use four
+  small original procedural textures. No flat image is used as the 3D model.
 - Breathing, slow walking, fast running, head attention and a roaring pose.
   An encounter alternates stalking and motionless lurking. A 1.55-second roar
   warning precedes a four-second chase. Looking at him still slows him; the drum
@@ -25,17 +27,28 @@ It is a fictional interpretation, not a claim of one definitive traditional form
 - Original generated WAV breathing, growling and roars through an HRTF
   panner. The listener follows the tracked render camera. Insects and wind
   gradually quiet as he approaches; a compressor softens overlapping peaks.
-- Fixed red emissive eyes visible through fog, moonlit skin and ground shadows.
+- Ivory eyes with green irises, black pupils, moonlit skin and ground shadows.
   No added flashing, camera shake or forced camera movement. Desktop shading is
   steady; the flat vignette is disabled in VR.
 
-This is a playable procedural improvement, **not a production photorealistic
-sculpt**. The body is assembled from smooth authored surfaces, fur uses cutout
-cards, motion uses joint transforms, and voices are synthesized. Anatomical
-sculpting, deformation skinning, hand-painted PBR details, natural fur grooming
-and recorded creature performances require the external assets below.
-The game already includes a complete generated WAV sound library; see
-[the implemented sound system](AUDIO.md). Recordings are an optional upgrade.
+This is an original stylized procedural model. Facial features, horns, hair,
+hands, teeth and clothing can be inspected from the side and rear in the studio
+preview. Animation uses articulated parts. A production artist can replace it
+with a sculpted, deformation-skinned GLB using the existing adapter below.
+The original generated WAV sound library is complete; see [AUDIO.md](AUDIO.md).
+
+The opening design preserves the user's supplied SVG composition and embedded
+character illustration in `assets/cover/sohona-cover.svg`. Only that visual
+content was imported. Its standalone demo script was not executed or installed.
+The original game owns the Begin button, Enter shortcut, pointer lock and audio
+unlock. Cover selectors and SVG IDs are isolated from the scene. The cover has
+no external runtime requests: Cormorant Garamond and Noto Serif Sinhala subsets
+are stored in `assets/fonts/` with their original OFL licenses. User-supplied
+artwork is separate from the audio files' CC0 dedication.
+
+Validated with 25 gameplay checks, 26 audio checks and 10 desktop/mobile cover
+checks passing. The studio preview also reports finite normals, no clipped
+implicit surfaces and the model's actual geometry counts.
 
 ## Production assets required
 
@@ -54,14 +67,14 @@ Suggested starting budgets, to be measured on the target headset:
 | Character | Approximately 2.5 m high, feet at Y=0, +Z forward, Y up |
 | Geometry | 25–40k triangles nearby; a separate 8–12k distant variant if needed |
 | Rig | At most about 65 bones; animate jaw, head, chest, hands and knees |
-| Textures | One 2K body atlas and one 1K fur/cloth atlas; base color, tangent-space normal, occlusion/roughness/metalness |
-| Fur | Alpha-tested cards, limited overlapping layers; no shell fur or strand simulation |
-| Eyes | Separate small red emissive material, restrained constant intensity |
+| Textures | One 2K body atlas and one 1K hair/cloth atlas; base color, tangent-space normal, occlusion/roughness/metalness |
+| Hair | Baked geometry and textures; no shell fur or strand simulation |
+| Eyes | Ivory whites, green irises and dark pupils; restrained constant emission |
 | Motion | In-place clips named `Idle`, `Walk`, `Run`, `Roar`, `Stagger` |
 | Voice | Licensed/original mono breath, growl and roar recordings with clean loop points |
 
 Bake high-resolution sculpt details into normals and roughness. Keep skin
-nonmetallic. Bake cloth and fur motion into the rig; do not add runtime cloth
+nonmetallic. Bake cloth and hair motion into the rig; do not add runtime cloth
 physics. Bake out root translation and root rotation in every clip: the game AI
 moves the entity. `Idle` should contain breathing and occasional head attention;
 `Walk` should match about 0.9 m/s and `Run` about 3.55 m/s. `Roar` should fit its
@@ -102,10 +115,10 @@ current static runtime. Do not add a second Three.js or A-Frame copy.
 
 ## Performance and validation
 
-The procedural character currently has **24,448 triangles**, **22 mesh batches**
-and **four shared textures** (two 512², two 256²). Fur batches disappear beyond
-16 m; eyes remain visible. Surfaces are merged by material within each moving
-joint. There are no new particles or shadow-casting point lights. The existing
+The procedural character currently has **39,364 triangles**, **29 mesh batches**
+and **four shared textures** (two 512², two 256²). Fine hair-flow lines disappear beyond
+16 m; facial features remain visible. Surfaces are merged by material within each moving
+joint, and all implicit geometry is built once rather than during gameplay. There are no new particles or shadow-casting point lights. The existing
 moon casts a single 1024² shadow map; the desktop render canvas is capped at
 1920×1440. Audio source/listener pose updates are capped at 30 Hz while audio
 gain interpolation runs on the audio thread.
@@ -121,7 +134,11 @@ node scripts/test-game.mjs
 
 The test discovers system Chrome/Edge, or accepts `CHROME_PATH`; `GAME_URL`
 sets a different server URL. Screenshots are written to `scripts/shots/`.
-It exercises gameplay, character geometry/animation, AI phases, spatial audio,
+Use `npm --prefix scripts run test:cover` for desktop/mobile opening-screen
+checks and `npm --prefix scripts run preview:character` for four studio views
+and an in-game portrait.
+
+The game suite exercises gameplay, character geometry/animation, AI phases, spatial audio,
 comfort, dawn/reset and the optional adapter. Browser automation cannot verify
 how frightening the experience feels, real headset frame rate, stereo shadows,
 audio localization quality or comfort during an actual headset session.
