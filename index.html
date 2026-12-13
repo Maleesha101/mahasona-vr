@@ -178,7 +178,7 @@
   <!-- ============ ALTARS x3 (altar.js lights them) ============ -->
   <!-- SWAP POINT: replace each altar's primitive parts with a GLB priest
        lamp-stand + tray model later; keep the `altar` component + index. -->
-  <a-entity id="altar-0" class="altar" position="-15 0 -9" altar="index: 0" data-collider="-15,-9,0.8">
+  <a-entity id="altar-0" class="altar" position="-15 0 -9" altar="index: 0" altar-glow data-collider="-15,-9,0.8">
     <a-cylinder position="0 0.5 0" geometry="primitive: cylinder; radiusTop: 0.55; radiusBottom: 0.7; height: 1" class="tex-stone" material="color:#ffffff; roughness:1" cast-shadow="true"></a-cylinder>
     <a-cylinder position="0 1.05 0" radius="0.1" height="0.3" material="color:#8a6d3b; roughness:0.6; metalness:0.4"></a-cylinder>
     <a-cylinder position="0 1.25 0" geometry="primitive: cylinder; radiusTop: 0.34; radiusBottom: 0.18; height: 0.12" material="color:#8a6d3b; roughness:0.6; metalness:0.4"></a-cylinder>
@@ -198,7 +198,7 @@
     <a-sphere position="0.05 1.09 0.68" scale="0.16 0.05 0.2" material="color:#2e7d32; roughness:0.7"></a-sphere>
   </a-entity>
 
-  <a-entity id="altar-1" class="altar" position="15 0 -11" altar="index: 1" data-collider="15,-11,0.8">
+  <a-entity id="altar-1" class="altar" position="15 0 -11" altar="index: 1" altar-glow data-collider="15,-11,0.8">
     <a-cylinder position="0 0.5 0" geometry="primitive: cylinder; radiusTop: 0.55; radiusBottom: 0.7; height: 1" class="tex-stone" material="color:#ffffff; roughness:1" cast-shadow="true"></a-cylinder>
     <a-cylinder position="0 1.05 0" radius="0.1" height="0.3" material="color:#8a6d3b; roughness:0.6; metalness:0.4"></a-cylinder>
     <a-cylinder position="0 1.25 0" geometry="primitive: cylinder; radiusTop: 0.34; radiusBottom: 0.18; height: 0.12" material="color:#8a6d3b; roughness:0.6; metalness:0.4"></a-cylinder>
@@ -217,7 +217,7 @@
     <a-sphere position="0.05 1.09 0.68" scale="0.16 0.05 0.2" material="color:#2e7d32; roughness:0.7"></a-sphere>
   </a-entity>
 
-  <a-entity id="altar-2" class="altar" position="-2 0 -20" altar="index: 2" data-collider="-2,-20,0.8">
+  <a-entity id="altar-2" class="altar" position="-2 0 -20" altar="index: 2" altar-glow data-collider="-2,-20,0.8">
     <a-cylinder position="0 0.5 0" geometry="primitive: cylinder; radiusTop: 0.55; radiusBottom: 0.7; height: 1" class="tex-stone" material="color:#ffffff; roughness:1" cast-shadow="true"></a-cylinder>
     <a-cylinder position="0 1.05 0" radius="0.1" height="0.3" material="color:#8a6d3b; roughness:0.6; metalness:0.4"></a-cylinder>
     <a-cylinder position="0 1.25 0" geometry="primitive: cylinder; radiusTop: 0.34; radiusBottom: 0.18; height: 0.12" material="color:#8a6d3b; roughness:0.6; metalness:0.4"></a-cylinder>
@@ -237,15 +237,15 @@
   </a-entity>
 
   <!-- ============ OIL POTS (lamp-oil.js handles pickup) ============ -->
-  <a-entity id="oil-pot-0" class="oil-pot" position="8 0 4" oil-pot>
+  <a-entity id="oil-pot-0" class="oil-pot" position="8 0 4" oil-pot pot-glow>
     <a-sphere position="0 0.32 0" scale="1 0.85 1" radius="0.34" material="color:#8a5a33; roughness:0.9"></a-sphere>
     <a-cylinder position="0 0.62 0" geometry="primitive: cylinder; radiusTop: 0.16; radiusBottom: 0.22; height: 0.18" material="color:#75502e; roughness:0.9"></a-cylinder>
   </a-entity>
-  <a-entity id="oil-pot-1" class="oil-pot" position="-9 0 6" oil-pot>
+  <a-entity id="oil-pot-1" class="oil-pot" position="-9 0 6" oil-pot pot-glow>
     <a-sphere position="0 0.32 0" scale="1 0.85 1" radius="0.34" material="color:#8a5a33; roughness:0.9"></a-sphere>
     <a-cylinder position="0 0.62 0" geometry="primitive: cylinder; radiusTop: 0.16; radiusBottom: 0.22; height: 0.18" material="color:#75502e; roughness:0.9"></a-cylinder>
   </a-entity>
-  <a-entity id="oil-pot-2" class="oil-pot" position="11 0 -16" oil-pot>
+  <a-entity id="oil-pot-2" class="oil-pot" position="11 0 -16" oil-pot pot-glow>
     <a-sphere position="0 0.32 0" scale="1 0.85 1" radius="0.34" material="color:#8a5a33; roughness:0.9"></a-sphere>
     <a-cylinder position="0 0.62 0" geometry="primitive: cylinder; radiusTop: 0.16; radiusBottom: 0.22; height: 0.18" material="color:#75502e; roughness:0.9"></a-cylinder>
   </a-entity>
@@ -434,6 +434,7 @@
 <script src="js/audio.js"></script>
 <script src="js/player-move.js"></script>
 <script src="js/textures.js"></script>
+<script src="js/indicators.js"></script>
 <script src="js/scenery.js"></script>
 <script src="js/lamp-oil.js"></script>
 <script src="js/altar.js"></script>

@@ -54,6 +54,8 @@ js/
                   paths, fireflies, drifting ground mist
   textures.js     canvas-painted textures (earth/stone/bark/thatch/leaf/
                   cloth) applied via .tex-* classes, moon glow, star field
+  indicators.js   far-visible pulsing glow + guide beam over unlit altars
+                  and a sparkle over oil pots (fog-exempt sprites)
   lamp-oil.js     carried lamp: oil drain/refill, flicker; oil-pot pickup
   altar.js        look + E interaction, flame/light, ms-altar-lit event
   sohon-ai.js     demon: roam/chase, look-based freeze, catch = game over
@@ -80,11 +82,12 @@ node scripts/test-game.mjs             # loads page, fails on console errors,
                                        # screenshots title + gameplay
 ```
 
-Last run (13 Dec 2026, headless Chrome/swiftshader): **9/9 checks pass,
+Last run (13 Dec 2026, headless Chrome/swiftshader): **12/12 checks pass,
 zero console errors** — begin, WASD direction, oil drain outside the
-ambalama refill zone, drum cooldown, look+E altar lighting (dot ≈ 1.0),
-R full reset, demon catch → game-over screen, 3 altars → win. Screenshots
-in `scripts/shots/` (title, gameplay, lit altar).
+ambalama refill zone, pot pickup, drum cooldown, look+E altar lighting
+(dot ≈ 1.0), altar/pot glow indicators show+hide correctly, R full reset,
+demon catch → game-over screen, 3 altars → win. Screenshots in
+`scripts/shots/` (title, gameplay, lit altar, demon portrait).
 
 ## Deploy (GitHub Pages / Netlify) — needed for HTTPS headset testing
 

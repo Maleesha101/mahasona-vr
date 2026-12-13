@@ -59,6 +59,15 @@ await sleep(600);
 let s = await ms();
 check('playing after Begin', !!s && s.playing);
 
+// --- indicators: altar beam/halo + pot sparkle visible from the start ---
+const glowStart = await page.evaluate(() => ({
+  altar: document.getElementById('altar-1').components['altar-glow'].sprite?.visible,
+  beam: document.getElementById('altar-1').components['altar-glow'].beam.visible,
+  pot: document.getElementById('oil-pot-0').components['pot-glow'].sprite?.visible
+}));
+check('altar + pot glows visible at start', glowStart.altar && glowStart.beam && glowStart.pot,
+  JSON.stringify(glowStart));
+
 // --- diagnostics: camera forward + carried flame geometry ---
 const diag = await page.evaluate(() => {
   const cam = document.getElementById('playerCam');
@@ -121,6 +130,17 @@ s = await ms();
 check('oil drains outside refill zone', s.oil < oilBefore - 0.03,
   `oil ${oilBefore.toFixed(1)} -> ${s.oil.toFixed(1)}`);
 
+// --- pot pickup hides its glow ---
+await page.evaluate(() =>
+  document.getElementById('playerRig').setAttribute('position', '8 0 4'));
+await sleep(900);
+const potTaken = await page.evaluate(() => ({
+  available: document.getElementById('oil-pot-0').components['oil-pot'].available,
+  glow: document.getElementById('oil-pot-0').components['pot-glow'].sprite?.visible
+}));
+check('pot pickup hides its glow', potTaken.available === false && potTaken.glow === false,
+  JSON.stringify(potTaken));
+
 // --- drum F: cooldown engages ---
 await page.keyboard.press('KeyF');
 await sleep(200);
@@ -171,6 +191,9 @@ const litViaE = await page.evaluate(() =>
 check('E lights altar when close + looking', litViaE === true);
 s = await ms();
 check('altar count = 1', s.altarsLit === 1);
+const altarGlowOff = await page.evaluate(() =>
+  document.getElementById('altar-0').components['altar-glow'].sprite?.visible);
+check('altar glow hides once lit', altarGlowOff === false);
 await page.screenshot({ path: 'scripts/shots/altar-lit.png' });
 
 // --- R restart: full reset ---
