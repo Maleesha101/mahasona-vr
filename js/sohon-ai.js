@@ -32,6 +32,8 @@
       this.cam = document.getElementById('playerCam');
       this.rig = document.getElementById('playerRig');
       this.eyes = this.el.querySelectorAll('.demon-eye');
+      this.armL = this.el.querySelector('.demon-arm-l');
+      this.armR = this.el.querySelector('.demon-arm-r');
       this.spawn = new AFRAME.THREE.Vector3(-10, 0, -14);
       this.waypoint = new AFRAME.THREE.Vector3();
       this.playerPos = new AFRAME.THREE.Vector3();
@@ -157,6 +159,10 @@
 
       // --- hover glide + eye glow pulse (brighter when closer) ---
       pos.y = 0.1 + Math.sin(this.bobT * 1.4) * 0.07;
+      // arms sway as he glides (opposite phases, hanging from shoulder pivots)
+      var sway = Math.sin(this.bobT * 1.15) * 4;
+      if (this.armL) this.armL.setAttribute('rotation', sway.toFixed(1) + ' 0 -14');
+      if (this.armR) this.armR.setAttribute('rotation', (-sway).toFixed(1) + ' 0 14');
       var glow = 2.2 + (1 - Math.min(1, distH / 26)) * 2.2 +
                  Math.sin(this.bobT * 5) * 0.35;
       for (var i = 0; i < this.eyes.length; i++) {

@@ -57,13 +57,16 @@
       }
       // lights: cold moon -> warm sunrise
       if (this.moon) {
-        this.moon.setAttribute('intensity', (0.9 + 1.0 * p).toFixed(2));
+        this.moon.setAttribute('intensity', (0.8 + 1.1 * p).toFixed(2));
         this.tmp.copy(this.moonNight).lerp(this.moonDawn, p);
         this.moon.setAttribute('color', '#' + this.tmp.getHexString());
       }
       if (this.ambient) {
-        this.ambient.setAttribute('intensity', (0.9 + 0.55 * p).toFixed(2));
+        this.ambient.setAttribute('intensity', (0.6 + 0.85 * p).toFixed(2));
       }
+      // stars + moon halo fade as the sky brightens
+      if (window.MSStars) window.MSStars.opacity = 0.85 * (1 - p * 0.92);
+      if (window.MSGlow) window.MSGlow.opacity = 1 - p * 0.75;
     },
 
     tick: function (time, dtMs) {

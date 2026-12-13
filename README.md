@@ -49,7 +49,11 @@ assets/
 js/
   game-state.js   shared MS state, HUD refs, win/lose/reset flow, R key
   player-move.js  WASD on the camera rig, circle colliders, world bounds
-  scenery.js      seeded procedural scatter: gravestones, paths, trees
+  scenery.js      organized cemetery: ledger-grave rows with kerbs +
+                  varied headstones, iron fence, bare twisted trees,
+                  paths, fireflies, drifting ground mist
+  textures.js     canvas-painted textures (earth/stone/bark/thatch/leaf/
+                  cloth) applied via .tex-* classes, moon glow, star field
   lamp-oil.js     carried lamp: oil drain/refill, flicker; oil-pot pickup
   altar.js        look + E interaction, flame/light, ms-altar-lit event
   sohon-ai.js     demon: roam/chase, look-based freeze, catch = game over
@@ -150,6 +154,18 @@ headset browser), then *Enter VR* to look around in-headset.
   (balance + easier model swapping later).
 - Performance: primitives + one shadow-casting light (moon); the carried
   lamp and altar lights don't cast shadows; fog hides the boundary.
+- **Graphics pass**: ACES tone mapping, hemisphere fill, canvas-painted
+  albedo textures (no image files), star field + moon halo (fade at dawn),
+  fireflies and slow ground-mist planes. Still 100% procedural.
+- **Demon detail pass**: hunched forward-lean pose; shoulder/elbow-pivoted
+  arms that sway as he glides (sohon-ai), claw fingers, layered tattered
+  shroud (dark overskirt + hanging cloth strips + frayed hem), rope belt
+  with knot, bone necklace, burial veil, lank hair strands, and a kolam-
+  inspired mask face (sunken sockets, angled brow, nose ridge, pointed
+  ears, cheek swirls, jaw, full tooth row) over the pulsing glow eyes.
+  A subtle emissive lift keeps the layers readable in shadow. The GLB
+  swap point in index.html is unchanged — swap this whole primitive
+  body for a modelled kolam demon whenever the model exists.
 - **A-Frame 1.7 gotchas found by testing** (save yourself the debugging):
   `a-cone`'s `radius` attribute is ignored — use
   `geometry="primitive: cone; radiusBottom: …; radiusTop: …"` (same for

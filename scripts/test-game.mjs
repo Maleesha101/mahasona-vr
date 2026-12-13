@@ -67,11 +67,34 @@ const diag = await page.evaluate(() => {
   const fwd = new AFRAME.THREE.Vector3(0, 0, -1).applyQuaternion(q);
   const wp = new AFRAME.THREE.Vector3();
   flame.object3D.getWorldPosition(wp);
+  const meshMat = (el) => {
+    if (!el) return null;
+    const m = el.object3D.getObjectByName('mesh') || el.object3D;
+    return m && m.material;
+  };
+  const gMat = meshMat(document.getElementById('ground'));
+  const tMat = meshMat(document.querySelector('#banyan a-cylinder'));
+  const sMat = meshMat(document.querySelector('.tex-stone'));
   return {
     quatFwd: [fwd.x.toFixed(2), fwd.y.toFixed(2), fwd.z.toFixed(2)],
     flameGeom: JSON.stringify(flame.getAttribute('geometry')),
     flameScale: JSON.stringify(flame.getAttribute('scale')),
-    flameWorld: [wp.x.toFixed(2), wp.y.toFixed(2), wp.z.toFixed(2)]
+    flameWorld: [wp.x.toFixed(2), wp.y.toFixed(2), wp.z.toFixed(2)],
+    groundMap: gMat && gMat.map ? 'yes' : 'no',
+    trunkMap: tMat && tMat.map ? 'yes' : 'no',
+    stoneMap: sMat && sMat.map ? 'yes' : 'no',
+    stars: !!window.MSStars,
+    texDebug: window.MSTexDebug || null,
+    groundKids: (() => {
+      const g = document.getElementById('ground').object3D;
+      const named = g.getObjectByName('mesh');
+      return {
+        childTypes: g.children.map(c => c.type + ':' + (c.name || '-')),
+        namedMesh: named ? named.type : 'none',
+        namedHasMat: named ? !!named.material : null
+      };
+    })(),
+    texCount: document.querySelectorAll('[class*="tex-"]').length
   };
 });
 console.log('DIAG', JSON.stringify(diag));
@@ -90,9 +113,13 @@ await page.screenshot({ path: 'scripts/shots/game.png' });
 // --- oil drains away from the ambalama refill zone ---
 await page.evaluate(() =>
   document.getElementById('playerRig').setAttribute('position', '6 0 -4'));
-await sleep(2500);
+var oilBefore = (await ms()).oil;
+await sleep(4000);
 s = await ms();
-check('oil drains outside refill zone', s.oil < 99.5, `oil=${s.oil.toFixed(1)}`);
+// delta-based: at very low headless FPS game-time runs slow, so an
+// absolute threshold flakes — what matters is oil actually decreasing.
+check('oil drains outside refill zone', s.oil < oilBefore - 0.03,
+  `oil ${oilBefore.toFixed(1)} -> ${s.oil.toFixed(1)}`);
 
 // --- drum F: cooldown engages ---
 await page.keyboard.press('KeyF');
@@ -151,6 +178,13 @@ await page.keyboard.press('KeyR');
 await sleep(400);
 s = await ms();
 check('R resets altars + oil + playing', s.altarsLit === 0 && s.oil > 95 && s.playing);
+
+// --- demon portrait: place him in front of the spawn view ---
+await page.evaluate(() => {
+  document.getElementById('sohon').setAttribute('position', '1.8 0 6.5');
+});
+await sleep(500);
+await page.screenshot({ path: 'scripts/shots/demon.png' });
 
 // --- demon catch = game over ---
 await page.evaluate(() => {
