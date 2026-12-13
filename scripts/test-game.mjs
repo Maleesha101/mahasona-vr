@@ -1,239 +1,367 @@
-/*
- * test-game.mjs — headless smoke test (system Chrome via puppeteer-core).
- * Fails (exit 1) on any console error / page error.
- * Usage:  python3 -m http.server 8000 &  node scripts/test-game.mjs
- * Env:    GAME_URL (default http://127.0.0.1:8000)
+/* Browser smoke/regression checks using installed Chrome/Edge.
+ * Run static server, then npm --prefix scripts ci && npm --prefix scripts test.
+ * Env: BASE_URL / GAME_URL, CHROME_PATH, SHOTS_DIR, HEADED=1.
  */
 import puppeteer from 'puppeteer-core';
+import { existsSync } from 'node:fs';
+import { mkdir } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const URL = process.env.GAME_URL || 'http://127.0.0.1:8000';
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let failures = 0;
-const check = (name, ok, extra = '') => {
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name} ${extra}`);
-  if (!ok) failures++;
-};
-
-const browser = await puppeteer.launch({
-  executablePath: '/usr/bin/google-chrome',
-  headless: 'new',
-  args: [
-    '--no-sandbox', '--disable-dev-shm-usage',
-    '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
-    '--window-size=1280,720', '--autoplay-policy=no-user-gesture-required'
-  ]
-});
-const page = await browser.newPage();
-await page.setViewport({ width: 1280, height: 720 });
-
+const dir = path.dirname(fileURLToPath(import.meta.url));
+const baseURL = process.env.BASE_URL || process.env.GAME_URL || 'http://127.0.0.1:8000';
+const shots = process.env.SHOTS_DIR || path.join(dir, 'shots');
+const candidates = [process.env.CHROME_PATH,
+  process.env.PROGRAMFILES && path.join(process.env.PROGRAMFILES, 'Google/Chrome/Application/chrome.exe'),
+  process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Google/Chrome/Application/chrome.exe'),
+  process.env['PROGRAMFILES(X86)'] && path.join(process.env['PROGRAMFILES(X86)'], 'Microsoft/Edge/Application/msedge.exe'),
+  '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'
+].filter(Boolean);
+const executablePath = candidates.find(existsSync);
+if (!executablePath) throw new Error('Install Chrome or Edge, or set CHROME_PATH to its executable.');
+let browser, failures = 0, checks = 0;
 const errors = [];
-page.on('console', (m) => {
-  if (m.type() === 'error' && !/pointer lock|PointerLock/i.test(m.text())) errors.push(m.text());
-});
-page.on('pageerror', (e) => errors.push('PAGEERROR: ' + e.message));
+function check(name, ok, detail = '') {
+  checks++;
+  if (!ok) failures++;
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ': ' + detail : ''}`);
+}
 
-await page.goto(URL, { waitUntil: 'load', timeout: 30000 });
-await page.waitForFunction(
-  () => {
-    const s = document.querySelector('a-scene');
-    return window.AFRAME && s && s.hasLoaded;
-  },
-  { timeout: 30000 }
-);
-console.log('scene loaded');
-await sleep(1500);
-await page.screenshot({ path: 'scripts/shots/title.png' });
-
-const ms = () => page.evaluate(() => {
-  const M = window.MS;
-  return M ? {
-    playing: M.playing, oil: M.oil, altarsLit: M.altarsLit,
-    over: M.over, won: M.won, demonDistance: M.demonDistance,
-    drumReadyIn: Math.max(0, M.drumReadyAt - performance.now())
-  } : null;
-});
-
-// --- begin the night ---
-await page.click('#begin-btn');
-await sleep(600);
-let s = await ms();
-check('playing after Begin', !!s && s.playing);
-
-// --- indicators: altar beam/halo + pot sparkle visible from the start ---
-const glowStart = await page.evaluate(() => ({
-  altar: document.getElementById('altar-1').components['altar-glow'].sprite?.visible,
-  beam: document.getElementById('altar-1').components['altar-glow'].beam.visible,
-  pot: document.getElementById('oil-pot-0').components['pot-glow'].sprite?.visible
-}));
-check('altar + pot glows visible at start', glowStart.altar && glowStart.beam && glowStart.pot,
-  JSON.stringify(glowStart));
-
-// --- diagnostics: camera forward + carried flame geometry ---
-const diag = await page.evaluate(() => {
-  const cam = document.getElementById('playerCam');
-  const flame = document.querySelector('.lamp-flame');
-  const q = cam.object3D.getWorldQuaternion(new AFRAME.THREE.Quaternion());
-  const fwd = new AFRAME.THREE.Vector3(0, 0, -1).applyQuaternion(q);
-  const wp = new AFRAME.THREE.Vector3();
-  flame.object3D.getWorldPosition(wp);
-  const meshMat = (el) => {
-    if (!el) return null;
-    const m = el.object3D.getObjectByName('mesh') || el.object3D;
-    return m && m.material;
+try {
+  await mkdir(shots, { recursive: true });
+  browser = await puppeteer.launch({ executablePath, headless: process.env.HEADED !== '1', args: [
+    '--no-sandbox', '--disable-dev-shm-usage', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
+    '--window-size=1280,720', '--autoplay-policy=no-user-gesture-required'
+  ] });
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1280, height: 720 });
+  page.setDefaultTimeout(30000);
+  page.on('console', message => {
+    // Some headless browsers deny pointer lock; all other errors fail the check.
+    if (message.type() === 'error' && !/pointer lock|PointerLock/i.test(message.text())) errors.push(message.text());
+  });
+  page.on('pageerror', error => errors.push('PAGEERROR: ' + error.message));
+  page.on('requestfailed', request => errors.push('REQUEST: ' + request.url() + ' ' + request.failure()?.errorText));
+  page.on('response', response => {
+    if (response.status() >= 400) errors.push(`HTTP ${response.status()}: ${response.url()}`);
+  });
+  const wait = fn => page.waitForFunction(fn, { polling: 'raf', timeout: 30000 });
+  const shot = async name => {
+    await page.evaluate(() => {
+      const scene=document.querySelector('a-scene');
+      if(scene?.hasLoaded&&scene.camera){scene.object3D.updateMatrixWorld(true);scene.renderer.render(scene.object3D,scene.camera);}
+    });
+    return page.screenshot({ path: path.join(shots, name + '.png') });
   };
-  const gMat = meshMat(document.getElementById('ground'));
-  const tMat = meshMat(document.querySelector('#banyan a-cylinder'));
-  const sMat = meshMat(document.querySelector('.tex-stone'));
-  return {
-    quatFwd: [fwd.x.toFixed(2), fwd.y.toFixed(2), fwd.z.toFixed(2)],
-    flameGeom: JSON.stringify(flame.getAttribute('geometry')),
-    flameScale: JSON.stringify(flame.getAttribute('scale')),
-    flameWorld: [wp.x.toFixed(2), wp.y.toFixed(2), wp.z.toFixed(2)],
-    groundMap: gMat && gMat.map ? 'yes' : 'no',
-    trunkMap: tMat && tMat.map ? 'yes' : 'no',
-    stoneMap: sMat && sMat.map ? 'yes' : 'no',
-    stars: !!window.MSStars,
-    texDebug: window.MSTexDebug || null,
-    groundKids: (() => {
-      const g = document.getElementById('ground').object3D;
-      const named = g.getObjectByName('mesh');
-      return {
-        childTypes: g.children.map(c => c.type + ':' + (c.name || '-')),
-        namedMesh: named ? named.type : 'none',
-        namedHasMat: named ? !!named.material : null
-      };
-    })(),
-    texCount: document.querySelectorAll('[class*="tex-"]').length
+  const state = () => page.evaluate(() => ({
+    playing: MS.playing, over: MS.over, won: MS.won, oil: MS.oil, altarsLit: MS.altarsLit
+  }));
+  const protect = () => page.evaluate(() => {
+    const ai = document.getElementById('sohon').components['sohon-ai'];
+    ai.stunUntil = ai.elapsed + 1e6;
+  });
+  const reset = async () => {
+    await page.keyboard.press('KeyR');
+    await wait(() => MS.playing && !MS.over && MS.altarsLit === 0);
   };
-});
-console.log('DIAG', JSON.stringify(diag));
 
-// --- WASD movement (hold W; rig should move north, -z) ---
-const pos0 = await page.evaluate(() =>
-  document.getElementById('playerRig').getAttribute('position'));
-await page.keyboard.down('KeyW');
-await sleep(2000);
-await page.keyboard.up('KeyW');
-const pos1 = await page.evaluate(() =>
-  document.getElementById('playerRig').getAttribute('position'));
-check('W moves player north (-z, +forward)', pos1.z < pos0.z - 0.5, `${pos0.z} -> ${pos1.z}`);
-await page.screenshot({ path: 'scripts/shots/game.png' });
+  await page.goto(baseURL, { waitUntil: 'load' });
+  await wait(() => document.querySelector('a-scene')?.hasLoaded && window.MS &&
+    document.getElementById('sohon')?.components['mahasona-model']?.model);
+  await shot('title');
+  await page.click('#begin-btn');
+  await wait(() => MS.playing && MS.time > 0.1);
+  await page.evaluate(async () => { if (MSAudio.ready) await MSAudio.ready; });
+  // Simulate normal frame cadence independently of software WebGL speed.
+  // Real keyboard handlers, component ticks and audio still run; render the
+  // actual scene at screenshot checkpoints instead of burning CPU every frame.
+  await page.evaluate(() => {
+    const scene=document.querySelector('a-scene');
+    scene.renderer.setAnimationLoop(null);
+    window.__gameTestDriver=setInterval(()=>{
+      if(scene.isPlaying){scene.object3D.updateMatrixWorld(true);scene.tick(performance.now(),50);}
+    },50);
+  });
+  check('Begin starts game', (await state()).playing);
+  await protect();
 
-// --- oil drains away from the ambalama refill zone ---
-await page.evaluate(() =>
-  document.getElementById('playerRig').setAttribute('position', '6 0 -4'));
-var oilBefore = (await ms()).oil;
-await sleep(4000);
-s = await ms();
-// delta-based: at very low headless FPS game-time runs slow, so an
-// absolute threshold flakes — what matters is oil actually decreasing.
-check('oil drains outside refill zone', s.oil < oilBefore - 0.03,
-  `oil ${oilBefore.toFixed(1)} -> ${s.oil.toFixed(1)}`);
+  const model = await page.evaluate(() => {
+    const c = document.getElementById('sohon').components['mahasona-model'];
+    const box = new AFRAME.THREE.Box3().setFromObject(c.model);
+    let triangles = 0, meshes = 0, shadowCasters = 0, finite = true, invalidNormals = 0, clippedBoundaries = 0;
+    const materials = new Set();
+    c.model.traverse(o => {
+      if (!o.isMesh) return;
+      meshes++;
+      clippedBoundaries += o.userData.boundaryClipped || 0;
+      if (o.castShadow) shadowCasters++;
+      triangles += (o.geometry.index?.count || o.geometry.attributes.position?.count || 0) / 3 * (o.isInstancedMesh ? o.count : 1);
+      const positions = o.geometry.getAttribute('position'), normals = o.geometry.getAttribute('normal');
+      for (const value of positions.array) if (!Number.isFinite(value)) finite = false;
+      if (normals) for (let i = 0; i < normals.count; i++) {
+        const length = Math.hypot(normals.getX(i), normals.getY(i), normals.getZ(i));
+        if (!Number.isFinite(length) || length < 0.5 || length > 1.5) invalidNormals++;
+      }
+      (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => materials.add(m));
+    });
+    const named = name => c.model.getObjectByName(name);
+    const bounds = name => {
+      const object = named(name);
+      if (!object?.isMesh) return null;
+      object.geometry.computeBoundingBox();
+      const size = object.geometry.boundingBox.getSize(new AFRAME.THREE.Vector3());
+      return { x: size.x, y: size.y, z: size.z };
+    };
+    const leftHorn = bounds('curved-red-horn-left'), rightHorn = bounds('curved-red-horn-right');
+    const face = bounds('sculpted-demon-face');
+    const upperTeeth = bounds('upper-grin-teeth'), lowerTeeth = bounds('lower-grin-teeth');
+    const green = named('green-irises')?.material?.color;
+    const hair = named('black-swept-hair')?.material?.color;
+    const features = {
+      horns: [leftHorn, rightHorn].every(size => size && size.x > 0.12 && size.y > 0.23 && size.z > 0.025),
+      faceVolume: !!face && face.z > 0.15,
+      wideGrin: [upperTeeth, lowerTeeth].every(size => size && size.x > 0.20 && size.y > 0.02 && size.z > 0.02),
+      ivoryEyes: !!named('ivory-eyes'),
+      greenIrises: !!green && green.g > green.r && green.g > green.b,
+      blackHair: !!hair && Math.max(hair.r, hair.g, hair.b) < 0.15,
+      brows: !!named('black-angled-brows'),
+      goatee: !!named('black-goatee')
+    };
+    return { height: box.max.y - box.min.y, triangles, meshes, shadowCasters, finite, invalidNormals, clippedBoundaries, features,
+      pbr: [...materials].some(m => m.isMeshStandardMaterial),
+      joints: ['body', 'chest', 'head', 'jaw', 'armL', 'armR', 'legL', 'legR'].every(n => c.rig[n]), metrics: c.metrics };
+  });
+  check('articulated PBR character is approximately 2.5 m tall', model.joints && model.pbr && model.height > 2.25 && model.height < 2.85,
+    `height=${model.height.toFixed(2)}m`);
+  check('character geometry stays within VR budget', model.triangles < 40000 && model.shadowCasters > 0, JSON.stringify(model));
+  check('sculpted character has finite normals and unclipped surfaces', model.finite && model.invalidNormals === 0 && model.clippedBoundaries === 0);
+  check('reference horns, volumetric face, grin, eyes and hair are modeled in 3D', Object.values(model.features).every(Boolean), JSON.stringify(model.features));
 
-// --- pot pickup hides its glow ---
-await page.evaluate(() =>
-  document.getElementById('playerRig').setAttribute('position', '8 0 4'));
-await sleep(900);
-const potTaken = await page.evaluate(() => ({
-  available: document.getElementById('oil-pot-0').components['oil-pot'].available,
-  glow: document.getElementById('oil-pot-0').components['pot-glow'].sprite?.visible
-}));
-check('pot pickup hides its glow', potTaken.available === false && potTaken.glow === false,
-  JSON.stringify(potTaken));
+  const glow = await page.evaluate(() => ({
+    altar: document.getElementById('altar-1').components['altar-glow'].sprite?.visible,
+    beam: document.getElementById('altar-1').components['altar-glow'].beam?.visible,
+    pot: document.getElementById('oil-pot-0').components['pot-glow'].sprite?.visible
+  }));
+  check('altar guides and oil-pot glow remain visible', glow.altar && glow.beam && glow.pot);
+  const zBefore = await page.evaluate(() => document.getElementById('playerRig').object3D.position.z);
+  await page.keyboard.down('KeyW');
+  try {
+    await page.waitForFunction(z => document.getElementById('playerRig').object3D.position.z < z - 0.5, {}, zBefore);
+  } finally { await page.keyboard.up('KeyW'); }
+  check('W moves in camera-forward direction', await page.evaluate(z => document.getElementById('playerRig').object3D.position.z < z - 0.5, zBefore));
+  await shot('game');
 
-// --- drum F: cooldown engages ---
-await page.keyboard.press('KeyF');
-await sleep(200);
-s = await ms();
-check('drum on cooldown after F', s.drumReadyIn > 4000, `readyIn=${Math.round(s.drumReadyIn)}ms`);
+  const oilBefore = await page.evaluate(() => {
+    document.getElementById('playerRig').setAttribute('position', '6 0 -4');
+    return MS.oil;
+  });
+  await page.waitForFunction(oil => MS.oil < oil - 0.1, {}, oilBefore);
+  check('oil drains outside ambalama', (await state()).oil < oilBefore - 0.1);
+  await page.evaluate(() => document.getElementById('playerRig').setAttribute('position', '8 0 4'));
+  await wait(() => !document.getElementById('oil-pot-0').components['oil-pot'].available);
+  await wait(() => document.getElementById('oil-pot-0').components['pot-glow'].sprite.visible === false);
+  check('oil pickup hides its guide', true);
 
-// --- altar: teleport near altar-0, face it, press E ---
-await page.evaluate(() => {
-  const rig = document.getElementById('playerRig');
-  const cam = document.getElementById('playerCam');
-  rig.setAttribute('position', '-13.4 0 -9');
-  // face the altar (-X from here) via look-controls yaw/pitch —
-  // object3D.lookAt() gets overridden by look-controls each frame.
-  // A-Frame 1.7 look-controls: camera rotation each tick comes from
-  // yawObject.rotation.y / pitchObject.rotation.x.
-  const lc = cam.components['look-controls'];
-  lc.yawObject.rotation.y = Math.PI / 2;  // forward (-sin yaw, 0, -cos yaw) = -X
-  lc.pitchObject.rotation.x = -0.15;      // slight downward toward the lamp bowl
-});
-await sleep(700);
-const diag2 = await page.evaluate(() => {
-  const cam = document.getElementById('playerCam');
-  const rig = document.getElementById('playerRig');
-  const altar = document.getElementById('altar-0');
-  const q = cam.object3D.getWorldQuaternion(new AFRAME.THREE.Quaternion());
-  const fwd = new AFRAME.THREE.Vector3(0, 0, -1).applyQuaternion(q);
-  const cp = new AFRAME.THREE.Vector3(); cam.object3D.getWorldPosition(cp);
-  const ap = new AFRAME.THREE.Vector3(-15, 1.3, -9);
-  const to = ap.clone().sub(cp);
-  const lc = cam.components['look-controls'];
-  return {
-    fwd: [fwd.x.toFixed(2), fwd.y.toFixed(2), fwd.z.toFixed(2)],
-    camPos: [cp.x.toFixed(2), cp.y.toFixed(2), cp.z.toFixed(2)],
-    rigPos: JSON.stringify(rig.getAttribute('position')),
-    dist: to.length().toFixed(2),
-    dot: fwd.dot(to.clone().normalize()).toFixed(3),
-    yaw: lc.yaw && lc.yaw.toFixed(2), pitch: lc.pitch && lc.pitch.toFixed(2),
-    inRange: altar.components.altar.inRange,
-    prompt: document.getElementById('prompt').style.display,
-    playing: window.MS.playing
-  };
-});
-console.log('DIAG2', JSON.stringify(diag2));
-await page.keyboard.press('KeyE');
-await sleep(400);
-const litViaE = await page.evaluate(() =>
-  document.getElementById('altar-0').components.altar.lit);
-check('E lights altar when close + looking', litViaE === true);
-s = await ms();
-check('altar count = 1', s.altarsLit === 1);
-const altarGlowOff = await page.evaluate(() =>
-  document.getElementById('altar-0').components['altar-glow'].sprite?.visible);
-check('altar glow hides once lit', altarGlowOff === false);
-await page.screenshot({ path: 'scripts/shots/altar-lit.png' });
+  await page.evaluate(() => {
+    document.getElementById('playerRig').setAttribute('position', '-13.4 0 -9');
+    const look = document.getElementById('playerCam').components['look-controls'];
+    look.yawObject.rotation.y = Math.PI / 2;
+    look.pitchObject.rotation.x = -0.15;
+  });
+  await wait(() => document.getElementById('altar-0').components.altar.inRange);
+  await page.keyboard.press('KeyE');
+  await wait(() => document.getElementById('altar-0').components.altar.lit);
+  check('look + E lights altar and updates progress', (await state()).altarsLit === 1);
+  await wait(() => document.getElementById('altar-0').components['altar-glow'].sprite.visible === false);
+  check('lit altar hides its guide', true);
+  await shot('altar-lit');
+  await reset();
+  check('R resets oil, altars and game state', (await state()).oil > 95);
 
-// --- R restart: full reset ---
-await page.keyboard.press('KeyR');
-await sleep(400);
-s = await ms();
-check('R resets altars + oil + playing', s.altarsLit === 0 && s.oil > 95 && s.playing);
+  // Controlled positions test real AI/model ticks while avoiding random encounter timing.
+  await page.evaluate(() => {
+    const demon = document.getElementById('sohon');
+    demon.setAttribute('position', '0 0 9');
+    demon.components['sohon-ai'].phase = 'stalk';
+    demon.components['sohon-ai'].stunUntil = 0;
+  });
+  await wait(() => MS.demonStare > 0.95 && MS.demonDistance < 10);
+  const staring = await page.evaluate(() => {
+    const ai = document.getElementById('sohon').components['sohon-ai'];
+    return { state: ai.state, speed: ai.speed, distance: MS.demonDistance };
+  });
+  check('staring pins the demon', staring.speed < 0.5, JSON.stringify(staring));
+  const cameraSafe = await page.evaluate(() => {
+    const parent = document.getElementById('shakeRig').object3D;
+    const fear = document.getElementById('shakeRig').components['fear-effects'];
+    MS.demonDistance = 2;
+    for (let i = 0; i < 120; i++) fear.tick(i * 16, 16);
+    return parent.rotation.x === 0 && parent.rotation.y === 0 && parent.rotation.z === 0;
+  });
+  check('proximity effects never rotate the camera rig', cameraSafe);
+  // Freeze the encounter for repeatable, unobstructed close character portraits.
+  await page.evaluate(() => {
+    const scene = document.querySelector('a-scene');
+    scene.pause();
+    const demon = document.getElementById('sohon');
+    demon.object3D.rotation.y = -0.25;
+    demon.components['mahasona-model'].pose(0.05, 0, 'lurk', 0);
+    scene.object3D.updateMatrixWorld(true);
+    scene.renderer.render(scene.object3D, scene.camera);
+  });
+  await shot('demon');
+  await page.evaluate(() => {
+    const scene = document.querySelector('a-scene');
+    const model = document.getElementById('sohon').components['mahasona-model'];
+    for (let i = 0; i < 35; i++) model.pose(0.05, 0, 'roar', 0.12);
+    scene.object3D.updateMatrixWorld(true);
+    scene.renderer.render(scene.object3D, scene.camera);
+  });
+  await shot('demon-roar');
+  const poseReset = await page.evaluate(() => {
+    const scene = document.querySelector('a-scene');
+    const model = document.getElementById('sohon').components['mahasona-model'];
+    model.onReset();
+    const grounded = Math.abs(new AFRAME.THREE.Box3().setFromObject(model.model).min.y) < 0.025;
+    const restored = model.roar === 0 && model.phase === 0 && model.rig.head.rotation.y === 0 &&
+      grounded && model.rig.legL.rotation.x === 0 && model.rig.jaw.rotation.x < 0.2;
+    scene.play();
+    return restored;
+  });
+  check('restart restores relaxed model pose after roar', poseReset);
 
-// --- demon portrait: place him in front of the spawn view ---
-await page.evaluate(() => {
-  document.getElementById('sohon').setAttribute('position', '1.8 0 6.5');
-});
-await sleep(500);
-await page.screenshot({ path: 'scripts/shots/demon.png' });
+  const encounter = await page.evaluate(() => {
+    const demon = document.getElementById('sohon');
+    const ai = demon.components['sohon-ai'];
+    const cam = document.getElementById('playerCam');
+    const scene = document.querySelector('a-scene');
+    ai.resetEncounter();
+    demon.object3D.position.set(0, 0, 3);
+    cam.object3D.rotation.y = Math.PI;
+    scene.object3D.updateMatrixWorld(true);
+    const initial = demon.object3D.position.clone();
+    ai.tick(0, 50);
+    const lurk = demon.object3D.position.distanceTo(initial) < 0.001 && ai.state === 'lurk';
+    ai.phase = 'stalk'; ai.nextRoarAt = 1e6; ai.nextLurkAt = 1e6;
+    ai.tick(50, 50);
+    const stalk = ai.speed;
+    cam.object3D.rotation.y = 0;
+    scene.object3D.updateMatrixWorld(true);
+    ai.tick(100, 50);
+    const pinned = ai.state === 'pinned' && ai.speed < stalk * 0.2;
+    cam.object3D.rotation.y = Math.PI;
+    scene.object3D.updateMatrixWorld(true);
+    ai.nextRoarAt = 0; ai.unseenFor = 1;
+    let roars = 0;
+    const count = () => roars++;
+    window.addEventListener('ms-demon-roar', count);
+    ai.tick(150, 50);
+    const windup = ai.state === 'roar' && ai.speed === 0;
+    for (let i = 0; i < 33; i++) ai.tick(200 + i * 50, 50);
+    const chase = ai.state === 'chase' && ai.speed > stalk * 2;
+    window.removeEventListener('ms-demon-roar', count);
+    ai.resetEncounter();
+    demon.object3D.position.set(0, 0, 9);
+    cam.object3D.rotation.y = 0;
+    scene.object3D.updateMatrixWorld(true);
+    return { lurk, stalk, pinned, windup, chase, roars };
+  });
+  check('demon holds still, stalks and reacts to gaze', encounter.lurk && encounter.stalk > 0 && encounter.pinned, JSON.stringify(encounter));
+  check('one roar warning precedes an aggressive chase', encounter.windup && encounter.chase && encounter.roars === 1, JSON.stringify(encounter));
 
-// --- demon catch = game over ---
-await page.evaluate(() => {
-  const rig = document.getElementById('playerRig');
-  const p = rig.getAttribute('position');
-  const sohon = document.getElementById('sohon');
-  sohon.setAttribute('position', `${p.x + 0.8} 0 ${p.z}`);
-});
-await sleep(1200);
-s = await ms();
-const loseVisible = await page.evaluate(() =>
-  document.getElementById('lose-screen').style.display !== 'none');
-check('demon catch => game over + lose screen', s.over && !s.won && loseVisible);
+  const adapter = await page.evaluate(() => {
+    const demon = document.getElementById('sohon');
+    const fallback = demon.components['mahasona-model'].model;
+    demon.setAttribute('mahasona-gltf', '');
+    const adapter = demon.components['mahasona-gltf'];
+    const before = fallback.visible;
+    adapter.loadModel({ detail: { model: new AFRAME.THREE.Group() } });
+    const invalid = fallback.visible;
+    const mesh = new AFRAME.THREE.Mesh(new AFRAME.THREE.BoxGeometry(1, 1, 1), new AFRAME.THREE.MeshStandardMaterial());
+    mesh.position.set(2, 1, -3);
+    demon.object3D.add(mesh);
+    mesh.animations = ['idle', 'walk', 'run'].map(name => new AFRAME.THREE.AnimationClip(name, 1,
+      [new AFRAME.THREE.NumberKeyframeTrack('.rotation[x]', [0, 1], [0, 0.3])]));
+    adapter.loadModel({ detail: { model: mesh } });
+    const loaded = !fallback.visible && adapter.model === mesh;
+    mesh.updateMatrix();
+    mesh.geometry.computeBoundingBox();
+    const localBounds = mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrix);
+    const localCenter = localBounds.getCenter(new AFRAME.THREE.Vector3());
+    const centered = Math.abs(localCenter.x) < 0.001 && Math.abs(localCenter.z) < 0.001 &&
+      Math.abs(localBounds.min.y) < 0.001 && Math.abs(localBounds.max.y - 2.5) < 0.001;
+    const ai = demon.components['sohon-ai'];
+    ai.state = 'chase'; ai.speed = 3.55;
+    adapter.tick(0, 50);
+    const running = adapter.current?.getClip().name === 'run';
+    adapter.onReset();
+    const reset = adapter.current === null && adapter.mixer.time === 0 && Math.abs(mesh.rotation.x) < 0.001;
+    demon.removeAttribute('mahasona-gltf');
+    const removed = fallback.visible;
+    demon.object3D.remove(mesh);
+    mesh.geometry.dispose(); mesh.material.dispose();
+    ai.resetEncounter();
+    return { before, invalid, loaded, centered, running, reset, removed };
+  });
+  check('GLB adapter preserves fallback and selects chase animation', Object.values(adapter).every(Boolean), JSON.stringify(adapter));
 
-// --- win path: light all 3 altars directly, dawn begins ---
-await page.evaluate(() => window.MS.reset());
-await sleep(300);
-await page.evaluate(() => {
-  ['altar-0', 'altar-1', 'altar-2'].forEach((id) =>
-    document.getElementById(id).components.altar.lightAltar());
-});
-await sleep(600);
-s = await ms();
-check('3 altars => won', s.won && s.over);
+  await reset();
+  await page.evaluate(() => document.getElementById('sohon').setAttribute('position', '0 0 9'));
+  const beforeDrum = await page.evaluate(() => document.getElementById('sohon').object3D.position.distanceTo(document.getElementById('playerRig').object3D.position));
+  await page.keyboard.press('KeyF');
+  const drum = await page.evaluate(() => {
+    const ai = document.getElementById('sohon').components['sohon-ai'];
+    return { playing: MS.playing, stunned: ai.stunUntil > ai.elapsed,
+      distance: document.getElementById('sohon').object3D.position.distanceTo(document.getElementById('playerRig').object3D.position),
+      readyIn: MS.drumReadyAt - performance.now() };
+  });
+  check('F pushes demon back and stuns it', drum.stunned && drum.distance > beforeDrum + 3 && drum.readyIn > 3000, JSON.stringify(drum));
 
-await check.length; // (no-op to keep linters quiet)
-console.log(errors.length ? `\nCONSOLE ERRORS:\n${errors.join('\n')}` : '\nno console errors');
-await browser.close();
-process.exit(failures || errors.length ? 1 : 0);
+  const audio = await page.evaluate(() => {
+    const A = window.MSAudio;
+    MS.emit('ms-demon-roar');
+    A.update(0.05);
+    return { started: A.started, state: A.ctx?.state, panning: A.demonPanner?.panningModel, distance: A.demonPanner?.distanceModel };
+  });
+  check('demon audio uses a running spatial HRTF source', audio.started && audio.state === 'running' && audio.panning === 'HRTF', JSON.stringify(audio));
+
+  await reset();
+  await page.evaluate(() => {
+    const demon = document.getElementById('sohon');
+    const player = document.getElementById('playerRig').object3D.position;
+    demon.setAttribute('position', `${player.x + 0.8} 0 ${player.z}`);
+    demon.components['sohon-ai'].stunUntil = 0;
+  });
+  await wait(() => MS.over && !MS.won);
+  check('demon catch still ends run', await page.evaluate(() => document.getElementById('lose-screen').style.display !== 'none'));
+  await reset();
+  await page.evaluate(() => ['altar-0', 'altar-1', 'altar-2'].forEach(id => document.getElementById(id).components.altar.lightAltar()));
+  await wait(() => MS.won && MS.over);
+  check('three lit altars still trigger dawn', (await state()).won);
+  // Advance actual transitions with bounded ticks so headless FPS does not affect the regression.
+  const dawn = await page.evaluate(() => {
+    const scene = document.querySelector('a-scene');
+    const ai = document.getElementById('sohon').components['sohon-ai'];
+    for (let i = 0; i < 240; i++) { scene.components.dawn.tick(i * 50, 50); ai.tick(i * 50, 50); }
+    return { visible: document.getElementById('sohon').object3D.visible, win: document.getElementById('win-screen').style.display };
+  });
+  check('dawn hides demon and displays win screen', dawn.visible === false && dawn.win === 'flex');
+  await shot('dawn');
+  await reset();
+  const restored = await page.evaluate(() => {
+    const demon = document.getElementById('sohon');
+    return { visible: demon.object3D.visible, scale: demon.object3D.scale.x, y: demon.object3D.position.y, dawn: MSAudio.dawnMode };
+  });
+  check('restart restores demon after complete dawn', restored.visible && restored.scale === 1 && Math.abs(restored.y) < 0.2 && !restored.dawn, JSON.stringify(restored));
+  check('no browser, asset or script errors', errors.length === 0, errors.join('\n'));
+  console.log(`\n${checks - failures}/${checks} checks passed. Screenshots: ${shots}`);
+} catch (error) {
+  failures++;
+  console.error(error.stack || error);
+  if (errors.length) console.error(errors.join('\n'));
+} finally {
+  if (browser) await browser.close();
+}
+process.exitCode = failures || errors.length ? 1 : 0;
