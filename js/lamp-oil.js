@@ -52,15 +52,16 @@
         }
       }
 
-      // Light + flame follow oil level, with nervous flicker that
-      // gets worse as the oil (and your nerve) runs low.
+      // Slow, low-amplitude flame drift. No rapid fear-driven flashing.
+      // A-Frame's physical point-light falloff needs enough output to reveal
+      // skin/fur at encounter distance; the cemetery beyond stays unlit.
       var level = MS.oil / 100;
-      var nervous = 0.05 + (1 - level) * 0.22 + (MS.fear || 0) * 0.25;
-      var flick = 1 - nervous * (0.5 + 0.5 * Math.abs(Math.sin(this.flickerT * 23) *
-        Math.sin(this.flickerT * 7.3)));
-      var glow = (0.12 + 0.88 * level) * flick;
+      var nervous = 0.025 + (1 - level) * 0.06 + (MS.fear || 0) * 0.025;
+      var flick = 1 - nervous * (0.5 + 0.5 * Math.sin(this.flickerT * 2.1) *
+        Math.sin(this.flickerT * 0.7));
+      var glow = (0.025 + 0.975 * level) * flick;
 
-      if (this.light) this.light.setAttribute('intensity', (1.25 * glow).toFixed(3));
+      if (this.light) this.light.setAttribute('intensity', (18 * glow).toFixed(3));
       if (this.flame) {
         var s = 0.35 + 0.65 * glow;
         this.flame.setAttribute('scale', s.toFixed(3) + ' ' + (s * (0.9 + 0.2 * flick)).toFixed(3) + ' ' + s.toFixed(3));

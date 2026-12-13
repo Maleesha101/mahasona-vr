@@ -1,0 +1,12 @@
+{
+  "name": "mahasona-browser-checks",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test-game.mjs",
+    "test:audio": "node test-audio.mjs"
+  },
+  "devDependencies": {
+    "puppeteer-core": "26.1.0"
+  }
+}
