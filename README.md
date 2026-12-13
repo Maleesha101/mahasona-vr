@@ -10,9 +10,9 @@ ritual altars** — while **Maha Sohona**, the great cemetery demon
 
 Built with [A-Frame](https://aframe.io) 1.7.0. No build step or downloaded
 character media: scenery, character meshes and textures are original procedural
-assets. The horror sound system plays 17 original locally generated WAV files
-through Web Audio, with spatial creature sounds, footsteps, howls, ambience,
-heartbeat, scare effects and adaptive music. No dialogue or human voices.
+assets. The audio system uses the sound assets from `assets/sounds/` alongside
+Web Audio effects for the demon, drum, altar and dawn. No dialogue or human
+voices.
 
 Mahasona follows the supplied red horned reference: an approximately 2.5 m
 muscular body, curled horns, swept black hair, a wide grin, green eyes and a
@@ -22,7 +22,6 @@ stalks, holds still and roars before short running chases. See
 for the visual limitations, asset specifications and integration instructions.
 The opening screen uses the supplied Sohona cover illustration and Sinhala
 title. Start with the button or Enter; artwork and licensed fonts are local.
-See [the sound system](docs/AUDIO.md) for asset provenance, mixing and validation.
 
 ## How to run
 
@@ -35,7 +34,6 @@ python -m http.server 8000 --bind 127.0.0.1
 
 Click **Begin the night**, click once more if the mouse doesn't look around
 (pointer lock), and play with sound on.
-Use **Sound** at the lower left for volume controls and mute; preferences persist.
 
 Mahasona walks at 1.35 m/s while stalking and 0.93 m/s while roaming, a 1.5×
 increase. His wrists turn and his fingers flex at rest and while walking;
@@ -64,7 +62,7 @@ assets/
   vendor/aframe.min.js   A-Frame 1.7.0, pinned exact version, vendored
                          locally so the game runs offline + on any host
   models/                ← drop future GLB models here (see NEXT STEPS)
-  audio/                 17 original PCM WAVs, manifest and CC0 provenance
+  sounds/                main-branch music, ambience and sound effects
   cover/                 supplied opening artwork as self-contained SVG
   fonts/                 local cover fonts and their OFL license texts
 js/
@@ -87,21 +85,16 @@ js/
   sohon-ai.js     lurk/stalk/roar/chase, look-based freeze, catch = game over
   drum.js         F key, cooldown, pushback+stun via sohon-ai.applyDrum()
   fear-effects.js gentle fog + steady desktop vignette; no camera movement
-  audio.js        file-backed HRTF voices/footsteps/howls, adaptive music,
-                  ambience, heartbeat, scare effects, drum/chime and dawn
-  audio-controls.js saved music/environment/effects/master levels and mute
+  audio.js        main-branch music, ambience and spatial sound effects
   dawn.js         win transition: sky/fog/light lerp to sunrise (~9 s)
   ui.js           HUD bars/dots, screens, buttons, toasts, prompt, timer
 scripts/
   test-game.mjs   Chrome/Edge smoke test (script/asset errors = fail)
-  test-audio.mjs  actual waveform/mix/spatial audio and lifecycle checks
   test-cover.mjs  desktop/mobile cover, local fonts and button/Enter start
   test-hand-motion.mjs walking speed, hand skinning, state poses and reset
   preview-character.mjs neutral studio turntable and cemetery previews
-  generate-audio.py reproducible original audio generator + WAV validation
 docs/
   MAHASONA-ASSETS.md character implementation, budgets, external asset guide
-  AUDIO.md        audio assets, spatial mix, controls and validation
 ```
 
 Milestones were built in order: M1 scene+movement → M2 lamp/oil →
@@ -115,17 +108,15 @@ Keep the static server running in one terminal. In another terminal:
 ```bash
 npm ci --prefix scripts                # pinned tooling; system Chrome/Edge
 node scripts/test-game.mjs             # gameplay checks + screenshots
-npm --prefix scripts run test:audio    # waveform + mixed-output audio checks
 npm --prefix scripts run test:cover    # opening screen and real game start
 npm --prefix scripts run test:hands    # actual movement and deformed hand vertices
 npm --prefix scripts run preview:character # front/side/back/studio captures
-python scripts/generate-audio.py --check # verify existing WAVs/manifest
 ```
 
 The portable browser suite checks Begin, movement, oil, pickups, look+E altar
 lighting, guide visibility, restart, catches and dawn. Character checks cover
 height/geometry budgets, lurking/stalking/roar/chase, gaze protection, drum stun,
-spatial HRTF audio, camera comfort and the optional GLB fallback. Set
+camera comfort and the optional GLB fallback. Set
 `CHROME_PATH` or `GAME_URL` to override browser/server discovery. Screenshots
 are written to `scripts/shots/`. Headless checks do not certify headset frame
 rate, audio localization or comfort; test those on the target headset over HTTPS.
@@ -166,7 +157,7 @@ headset browser), then *Enter VR* to look around in-headset.
   **The Buddha is not depicted**; no rituals, practitioners or religion
   are mocked.
 - **No dialogue, human voices, real mantras or thovil chants.** Creature calls,
-  environmental sounds, music and the generic altar bells are original DSP.
+  environmental sounds, music and generic altar bells are nonverbal effects.
 - Visual inspiration: the supplied red horned demon interpretation,
   wrapped black clothing, areca-leaf decorations at the ambalama,
   oil lamps, betel-leaf trays, banyan tree, stone paths and night fog.
@@ -225,11 +216,11 @@ headset browser), then *Enter VR* to look around in-headset.
    character is playable but is not a photorealistic sculpt. Other scenery
    swap points remain in `index.html`/`js/scenery.js`/`js/altar.js`. Keep entity
    IDs, gameplay components and the altar `.flame`/`.altar-light` hooks.
-2. **Optional recorded sound upgrade.** The game now includes a complete original
-   generated WAV library, played through `MSAudio`. Replace individual files
-   with properly licensed nonverbal recordings if desired, retaining mono
-   spatial voices, loop boundaries, manifest metadata and event connections.
-   Still avoid human dialogue and real mantras/chants.
+2. **Optional recorded sound upgrade.** The current sound assets live in
+   `assets/sounds/` and are played through `MSAudio`. Replace them only with
+   properly licensed nonverbal recordings, retaining mono spatial voices,
+   loop boundaries and event connections. Still avoid human dialogue and real
+   mantras/chants.
 3. **Thovil-inspired drum rhythm mini-game.** Upgrade `F` from a single
    beat to a short call-and-response rhythm (invented pattern): tap in
    time to push him further / stun longer. `drum.js` already owns the

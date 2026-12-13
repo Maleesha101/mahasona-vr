@@ -16,7 +16,7 @@ not a claim of one definitive traditional form.
 - An original approximately **2.5 m** character with solid modeled facial
   features. `character-geometry.js` builds smooth implicit surfaces, lofts and
   curved tubes; `mahasona-face.js` and `mahasona-body.js` author the appearance.
-  `mahasona-model.js` retains the animated rig and audio contact events.
+  `mahasona-model.js` retains the animated rig and encounter state transitions.
   Skin pores, roughness, horn sheen, hair detail and cloth weave use four
   small original procedural textures. No flat image is used as the 3D model.
 - Breathing, slow walking, fast running, head attention and a roaring pose.
@@ -33,9 +33,6 @@ not a claim of one definitive traditional form.
   blend smoothly; restarting restores the rest pose and existing skeletons.
   This adds no triangles or mesh draw calls. Skeleton resources are disposed
   when the character component is removed.
-- Original generated WAV breathing, growling and roars through an HRTF
-  panner. The listener follows the tracked render camera. Insects and wind
-  gradually quiet as he approaches; a compressor softens overlapping peaks.
 - Ivory eyes with green irises, black pupils, moonlit skin and ground shadows.
   No added flashing, camera shake or forced camera movement. Desktop shading is
   steady; the flat vignette is disabled in VR.
@@ -44,7 +41,6 @@ This is an original stylized procedural model. Facial features, horns, hair,
 hands, teeth and clothing can be inspected from the side and rear in the studio
 preview. Animation uses articulated parts. A production artist can replace it
 with a sculpted, deformation-skinned GLB using the existing adapter below.
-The original generated WAV sound library is complete; see [AUDIO.md](AUDIO.md).
 
 The opening design preserves the user's supplied SVG composition and embedded
 character illustration in `assets/cover/sohona-cover.svg`. Only that visual
@@ -53,10 +49,10 @@ The original game owns the Begin button, Enter shortcut, pointer lock and audio
 unlock. Cover selectors and SVG IDs are isolated from the scene. The cover has
 no external runtime requests: Cormorant Garamond and Noto Serif Sinhala subsets
 are stored in `assets/fonts/` with their original OFL licenses. User-supplied
-artwork is separate from the audio files' CC0 dedication.
+artwork is separate from the sound assets in `assets/sounds/`.
 
-Validated with 25 gameplay checks, 26 audio checks and 10 desktop/mobile cover
-checks passing. The studio preview also reports finite normals, no clipped
+Validated with gameplay checks and desktop/mobile cover checks passing. The
+studio preview also reports finite normals, no clipped
 implicit surfaces and the model's actual geometry counts.
 
 ## Production assets required
@@ -119,10 +115,8 @@ current static runtime. Do not add a second Three.js or A-Frame copy.
    application rather than rotating `#sohon`; the AI owns its rotation. Include
    head attention in clips; the generic GLB adapter does not assume bone names
    or retarget procedural head rotations to an unknown skeleton.
-5. For recorded voices, replace individual generated files with licensed mono
-   audio, update manifest metadata, and retain the `AudioBufferSourceNode`
-   loops/one-shots feeding `MSAudio.demonBus`. Retain
-   the shared panner, attenuation, lifecycle cleanup and public audio methods.
+5. For recorded voices, use licensed mono audio and preserve the existing
+   `MSAudio` lifecycle, spatial panning, attenuation and public methods.
 
 ## Performance and validation
 
@@ -131,8 +125,8 @@ and **four shared textures** (two 512², two 256²). Fine hair-flow lines disapp
 16 m; facial features remain visible. Surfaces are merged by material within each moving
 joint, and all implicit geometry is built once rather than during gameplay. There are no new particles or shadow-casting point lights. The existing
 moon casts a single 1024² shadow map; the desktop render canvas is capped at
-1920×1440. Audio source/listener pose updates are capped at 30 Hz while audio
-gain interpolation runs on the audio thread.
+1920×1440. Spatial audio follows the active camera while gain interpolation
+runs on the audio thread.
 
 Run a static server, then the browser test from the project root:
 
@@ -151,8 +145,8 @@ and an in-game portrait.
 Use `npm --prefix scripts run test:hands` to measure actual movement distances,
 skin weights, hand vertex deformation, pose transitions and reset behavior.
 
-The game suite exercises gameplay, character geometry/animation, AI phases, spatial audio,
-comfort, dawn/reset and the optional adapter. Browser automation cannot verify
+The game suite exercises gameplay, character geometry/animation, AI phases,
+audio startup, comfort, dawn/reset and the optional adapter. Browser automation cannot verify
 how frightening the experience feels, real headset frame rate, stereo shadows,
 audio localization quality or comfort during an actual headset session.
 

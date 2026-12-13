@@ -4,7 +4,6 @@
   "type": "module",
   "scripts": {
     "test": "node test-game.mjs",
-    "test:audio": "node test-audio.mjs",
     "test:cover": "node test-cover.mjs",
     "preview:character": "node preview-character.mjs",
     "test:hands": "node test-hand-motion.mjs"

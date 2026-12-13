@@ -53,6 +53,7 @@
       this.unseenFor = 0;
       this.state = 'lurk';
       this.speed = 0;
+      this.groundSpeed = 0;
       this.headYaw = 0;
       this.lookedLast = false;
       this.attentionUntil = 0;
@@ -94,6 +95,7 @@
       this.setPhase('stalk');
       this.state = 'stunned';
       this.speed = 0;
+      this.groundSpeed = 0;
       this.nextRoarAt = Math.max(this.nextRoarAt, this.elapsed + 5000);
       this.pickWaypoint();
     },
@@ -109,13 +111,15 @@
       var dt = Math.min((dtMs || 0) / 1000, 0.05);
       var pos = this.el.object3D.position;
       if (this.melting) {
+        this.groundSpeed = 0;
+        this.speed = 0;
         pos.y -= dt * 0.7;
         var s = Math.max(0.05, this.el.object3D.scale.x - dt * 0.3);
         this.el.object3D.scale.setScalar(s);
         if (pos.y < -3.4) this.el.setAttribute('visible', false);
         return;
       }
-      if (!MS.playing) { this.speed = 0; return; }
+      if (!MS.playing) { this.speed = 0; this.groundSpeed = 0; return; }
       // Active simulation time prevents a tab-resume from skipping a warning.
       this.elapsed += dt * 1000;
       this.rig.object3D.getWorldPosition(this.playerPos);
@@ -171,6 +175,7 @@
         lookedAt && speed > 0 ? 'pinned' : this.phase;
       MS.demonState = this.state;
 
+      var previousX = pos.x, previousZ = pos.z;
       if (this.phase === 'roam' && pos.distanceTo(this.waypoint) < 1.2) this.pickWaypoint();
       if (speed > 0) {
         this.dir.subVectors(target, pos); this.dir.y = 0;
@@ -181,6 +186,7 @@
           this.clampPosition(pos);
         }
       }
+      this.groundSpeed = dt > 0 ? Math.hypot(pos.x - previousX, pos.z - previousZ) / dt : 0;
       pos.y = 0; // footsteps stay grounded; the model supplies weighted gait.
 
       // Body follows slowly; an independent fast head turn notices the player.

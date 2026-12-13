@@ -101,7 +101,7 @@ try {
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
     renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
     renderer.outputColorSpace = T.SRGBColorSpace;
-    document.querySelectorAll('#hud,.screen,#audio-settings,#vignette,.a-enter-vr,.a-enter-ar,.a-loader-title').forEach(el => { el.style.display = 'none'; });
+    document.querySelectorAll('#hud,.screen,#vignette,.a-enter-vr,.a-enter-ar,.a-loader-title').forEach(el => { el.style.display = 'none'; });
     window.__characterStudio = { renderer, stage, camera, center, distance, model };
     let triangles = 0, finite = true, invalidNormals = 0, meshes = 0, clippedBoundaries = 0;
     const names = [], perMesh = [];
@@ -143,7 +143,6 @@ try {
   await page.waitForFunction(() => document.querySelector('a-scene')?.hasLoaded &&
     document.getElementById('sohon')?.components['mahasona-model']?.model);
   await page.click('#begin-btn');
-  await page.evaluate(async () => { if (MSAudio.ready) await MSAudio.ready; });
   await page.evaluate(() => {
     const scene = document.querySelector('a-scene'), demon = document.getElementById('sohon');
     scene.pause(); scene.renderer.setAnimationLoop(null);

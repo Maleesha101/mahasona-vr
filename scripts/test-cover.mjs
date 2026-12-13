@@ -1,4 +1,4 @@
-/* Verify the supplied cover enters the actual game, including its audio. */
+/* Verify the supplied cover enters the actual game and unlocks its audio. */
 import puppeteer from 'puppeteer-core';
 import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
@@ -23,6 +23,8 @@ try{
     page.on('requestfailed',r=>errors.push(r.url()+': '+r.failure()?.errorText));
     page.on('response',r=>{if(r.status()>=400)errors.push(`HTTP ${r.status()} ${r.url()}`);});
     page.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(new URL(base).origin))external.push(r.url());});
+    const soundFiles=['background-music.mp3','ghost-approach.mp3','ghost-footsteps.mp3','lamp-ignite.mp3','morning-ambience.mp3'];
+    const soundResponses=soundFiles.map(file=>page.waitForResponse(r=>r.url().endsWith('/assets/sounds/'+file)&&r.ok()));
     await page.goto(base,{waitUntil:'load'});
     await page.waitForFunction(()=>document.querySelector('a-scene').hasLoaded&&!document.getElementById('begin-btn').disabled);
     await page.evaluate(()=>document.fonts.ready);
@@ -40,11 +42,12 @@ try{
     check(`${label}: start control fits without horizontal overflow`,intro.buttonVisible&&intro.horizontal);
     await page.screenshot({path:path.join(dir,'shots',`cover-${label}.png`)});
     if(label==='desktop')await page.keyboard.press('Enter');else await page.click('#begin-btn');
-    await page.waitForFunction(()=>MS.playing&&MS.started&&MSAudio.loaded);
+    await page.waitForFunction(()=>MS.playing&&MS.started&&MSAudio.ctx?.state==='running');
+    await Promise.all(soundResponses);
     await page.waitForFunction(()=>getComputedStyle(document.getElementById('title-screen')).display==='none');
     const started=await page.evaluate(()=>({playing:MS.playing,scene:document.querySelector('a-scene').isPlaying,context:MSAudio.ctx.state,
-      loaded:Object.keys(MSAudio.buffers).length,hidden:document.getElementById('title-screen').getAttribute('aria-hidden')==='true',hud:getComputedStyle(document.getElementById('hud')).display}));
-    check(`${label}: ${label==='desktop'?'Enter':'button'} starts gameplay and real audio`,started.playing&&started.scene&&started.context==='running'&&started.loaded===17&&started.hidden&&started.hud==='block',JSON.stringify(started));
+      hidden:document.getElementById('title-screen').getAttribute('aria-hidden')==='true',hud:getComputedStyle(document.getElementById('hud')).display}));
+    check(`${label}: ${label==='desktop'?'Enter':'button'} starts gameplay and real audio`,started.playing&&started.scene&&started.context==='running'&&started.hidden&&started.hud==='block',JSON.stringify(started));
     await page.close();
   }
   check('cover uses local assets without external font/image requests',external.length===0,external.join(','));

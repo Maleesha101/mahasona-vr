@@ -47,7 +47,6 @@ try {
     !document.getElementById('begin-btn').disabled);
   await page.click('#begin-btn');
   await page.evaluate(async () => {
-    await MSAudio.ready;
     const scene = document.querySelector('a-scene');
     scene.pause(); scene.renderer.setAnimationLoop(null);
   });

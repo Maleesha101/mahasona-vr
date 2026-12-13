@@ -67,13 +67,17 @@ try {
     await wait(() => MS.playing && !MS.over && MS.altarsLit === 0);
   };
 
+  const soundFiles = ['background-music.mp3', 'ghost-approach.mp3',
+    'ghost-footsteps.mp3', 'lamp-ignite.mp3', 'morning-ambience.mp3'];
+  const soundResponses = soundFiles.map(file => page.waitForResponse(response =>
+    response.url().endsWith('/assets/sounds/' + file) && response.ok()));
   await page.goto(baseURL, { waitUntil: 'load' });
   await wait(() => document.querySelector('a-scene')?.hasLoaded && window.MS &&
     document.getElementById('sohon')?.components['mahasona-model']?.model);
   await shot('title');
   await page.click('#begin-btn');
   await wait(() => MS.playing && MS.time > 0.1);
-  await page.evaluate(async () => { if (MSAudio.ready) await MSAudio.ready; });
+  await Promise.all(soundResponses);
   // Simulate normal frame cadence independently of software WebGL speed.
   // Real keyboard handlers, component ticks and audio still run; render the
   // actual scene at screenshot checkpoints instead of burning CPU every frame.
@@ -321,11 +325,10 @@ try {
 
   const audio = await page.evaluate(() => {
     const A = window.MSAudio;
-    MS.emit('ms-demon-roar');
     A.update(0.05);
-    return { started: A.started, state: A.ctx?.state, panning: A.demonPanner?.panningModel, distance: A.demonPanner?.distanceModel };
+    return { started: A.started, state: A.ctx?.state, growl: !!A.growlGain, master: !!A.master };
   });
-  check('demon audio uses a running spatial HRTF source', audio.started && audio.state === 'running' && audio.panning === 'HRTF', JSON.stringify(audio));
+  check('main audio system starts with the game', audio.started && audio.state === 'running' && audio.growl && audio.master, JSON.stringify(audio));
 
   await reset();
   await page.evaluate(() => {

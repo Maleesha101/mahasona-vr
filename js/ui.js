@@ -64,7 +64,7 @@
       beginButton.addEventListener('click', beginNight);
       window.addEventListener('keydown', function (event) {
         if ((event.code === 'Enter' || event.code === 'NumpadEnter') && !event.repeat && !MS.started &&
-            !beginButton.disabled && !(event.target.closest && event.target.closest('#audio-settings'))) {
+            !beginButton.disabled) {
           event.preventDefault(); beginButton.click();
         }
       });
