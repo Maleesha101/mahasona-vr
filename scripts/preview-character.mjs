@@ -13,6 +13,9 @@ const baseURL = process.env.BASE_URL || process.env.GAME_URL || 'http://127.0.0.
 const shots = process.env.SHOTS_DIR || path.join(dir, 'shots');
 const requestedViews = (process.env.CHARACTER_VIEWS || 'front,threequarter,profile,back').split(',');
 const studioOnly = process.argv.includes('--studio-only');
+const poseMode = process.env.CHARACTER_POSE || 'idle';
+if (!['idle','walk','roar','chase'].includes(poseMode)) throw new Error('CHARACTER_POSE must be idle, walk, roar or chase.');
+const poseSuffix = poseMode === 'idle' ? '' : '-' + poseMode;
 const executablePath = [process.env.CHROME_PATH,
   process.env.PROGRAMFILES && path.join(process.env.PROGRAMFILES, 'Google/Chrome/Application/chrome.exe'),
   process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Google/Chrome/Application/chrome.exe'),
@@ -42,14 +45,30 @@ try {
   await page.waitForFunction(() => document.querySelector('a-scene')?.hasLoaded &&
     document.getElementById('sohon')?.components['mahasona-model']?.model);
 
-  const metrics = await page.evaluate(() => {
+  const metrics = await page.evaluate(poseMode => {
     const T = AFRAME.THREE;
     const scene = document.querySelector('a-scene');
     scene.pause();
     scene.renderer.setAnimationLoop(null);
     const component = document.getElementById('sohon').components['mahasona-model'];
     component.onReset();
+    if(poseMode!=='idle') {
+      const state=poseMode==='walk'?'stalk':poseMode;
+      const speed=state==='stalk'?1.35:state==='chase'?3.55:0;
+      for(let frame=0;frame<24;frame++)component.pose(.05,speed,state,0);
+    }
     const model = component.model.clone(true);
+    // Object3D.clone shares a SkinnedMesh's skeleton. Rebind cloned bones so
+    // the studio model has independent hand poses and world transforms.
+    const clonedNodes=new Map();
+    function mapClones(original,copy){clonedNodes.set(original,copy);original.children.forEach((child,index)=>mapClones(child,copy.children[index]));}
+    mapClones(component.model,model);
+    component.model.traverse(original=>{
+      if(!original.isSkinnedMesh)return;
+      const copy=clonedNodes.get(original);
+      copy.skeleton=original.skeleton.clone();
+      copy.skeleton.bones=original.skeleton.bones.map(bone=>clonedNodes.get(bone));
+    });
     model.position.set(0, 0, 0);
     model.rotation.set(0, 0, 0);
     model.scale.set(1, 1, 1);
@@ -98,10 +117,10 @@ try {
         if (!Number.isFinite(length) || length < 0.5 || length > 1.5) invalidNormals++;
       }
     });
-    return { height: size.y, width: size.x, depth: size.z, triangles, meshes, finite, invalidNormals, clippedBoundaries, names, perMesh, metrics: component.metrics };
-  });
+    return { pose:poseMode,height: size.y, width: size.x, depth: size.z, triangles, meshes, finite, invalidNormals, clippedBoundaries, names, perMesh, metrics: component.metrics };
+  },poseMode);
   console.log('CHARACTER', JSON.stringify(metrics));
-  await writeFile(path.join(shots, 'mahasona-reference-metrics.json'), JSON.stringify(metrics, null, 2) + '\n');
+  await writeFile(path.join(shots, 'mahasona-reference-metrics'+poseSuffix+'.json'), JSON.stringify(metrics, null, 2) + '\n');
   for (const [name, angle] of [['front', 0], ['threequarter', 0.55], ['profile', Math.PI / 2], ['back', Math.PI]]) {
     if (!requestedViews.includes(name)) continue;
     await page.evaluate(angle => {
@@ -111,7 +130,7 @@ try {
       s.stage.updateMatrixWorld(true);
       s.renderer.render(s.stage, s.camera);
     }, angle);
-    await page.screenshot({ path: path.join(shots, `mahasona-reference-${name}.png`) });
+    await page.screenshot({ path: path.join(shots, `mahasona-reference-${name}${poseSuffix}.png`) });
     console.log('CAPTURE', name);
   }
 

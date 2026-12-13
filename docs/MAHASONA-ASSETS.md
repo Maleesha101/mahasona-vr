@@ -24,6 +24,15 @@ not a claim of one definitive traditional form.
   warning precedes a four-second chase. Looking at him still slows him; the drum
   retains its knockback and 2.6-second stun. Low oil and lit altars still affect
   speed. Dawn and reset retain their original behavior.
+- Walking defaults are **1.35 m/s stalking** and **0.93 m/s roaming**, 1.5 times
+  their original speeds. Chase speed remains **3.55 m/s**. Oil, altar and gaze
+  multipliers still apply; footstep cadence follows actual movement speed.
+- Each hand uses a 12-bone skin on the existing forearm/palm/finger geometry.
+  Wrists turn, fingers flex with slightly different phases, thumbs curl,
+  roaring opens/splays the hands and chasing reaches forward. State changes
+  blend smoothly; restarting restores the rest pose and existing skeletons.
+  This adds no triangles or mesh draw calls. Skeleton resources are disposed
+  when the character component is removed.
 - Original generated WAV breathing, growling and roars through an HRTF
   panner. The listener follows the tracked render camera. Insects and wind
   gradually quiet as he approaches; a compressor softens overlapping peaks.
@@ -77,7 +86,9 @@ Bake high-resolution sculpt details into normals and roughness. Keep skin
 nonmetallic. Bake cloth and hair motion into the rig; do not add runtime cloth
 physics. Bake out root translation and root rotation in every clip: the game AI
 moves the entity. `Idle` should contain breathing and occasional head attention;
-`Walk` should match about 0.9 m/s and `Run` about 3.55 m/s. `Roar` should fit its
+`Walk` should match about 0.9 m/s at its native clip rate; the adapter scales
+playback to the current movement speed (1.5× at the default 1.35 m/s stalking
+pace). `Run` should match about 3.55 m/s. `Roar` should fit its
 1.55-second warning. Use an invented creature performance, without real ritual
 chants or mantras. Skin and cloth maps should have no baked moonlight.
 
@@ -137,6 +148,8 @@ sets a different server URL. Screenshots are written to `scripts/shots/`.
 Use `npm --prefix scripts run test:cover` for desktop/mobile opening-screen
 checks and `npm --prefix scripts run preview:character` for four studio views
 and an in-game portrait.
+Use `npm --prefix scripts run test:hands` to measure actual movement distances,
+skin weights, hand vertex deformation, pose transitions and reset behavior.
 
 The game suite exercises gameplay, character geometry/animation, AI phases, spatial audio,
 comfort, dawn/reset and the optional adapter. Browser automation cannot verify

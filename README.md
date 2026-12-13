@@ -37,6 +37,11 @@ Click **Begin the night**, click once more if the mouse doesn't look around
 (pointer lock), and play with sound on.
 Use **Sound** at the lower left for volume controls and mute; preferences persist.
 
+Mahasona walks at 1.35 m/s while stalking and 0.93 m/s while roaming, a 1.5×
+increase. His wrists turn and his fingers flex at rest and while walking;
+he splays his hands during roars and reaches forward during chases. Hand motion
+uses two skinned meshes, preserving the existing geometry and mesh count.
+
 ## Controls (desktop)
 
 | Key | Action |
@@ -91,6 +96,7 @@ scripts/
   test-game.mjs   Chrome/Edge smoke test (script/asset errors = fail)
   test-audio.mjs  actual waveform/mix/spatial audio and lifecycle checks
   test-cover.mjs  desktop/mobile cover, local fonts and button/Enter start
+  test-hand-motion.mjs walking speed, hand skinning, state poses and reset
   preview-character.mjs neutral studio turntable and cemetery previews
   generate-audio.py reproducible original audio generator + WAV validation
 docs/
@@ -111,6 +117,7 @@ npm ci --prefix scripts                # pinned tooling; system Chrome/Edge
 node scripts/test-game.mjs             # gameplay checks + screenshots
 npm --prefix scripts run test:audio    # waveform + mixed-output audio checks
 npm --prefix scripts run test:cover    # opening screen and real game start
+npm --prefix scripts run test:hands    # actual movement and deformed hand vertices
 npm --prefix scripts run preview:character # front/side/back/studio captures
 python scripts/generate-audio.py --check # verify existing WAVs/manifest
 ```

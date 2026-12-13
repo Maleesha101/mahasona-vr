@@ -12,6 +12,54 @@
     if (color) map.colorSpace = T.SRGBColorSpace;
     return map;
   }
+  function smooth01(value) { value=Math.max(0,Math.min(1,value));return value*value*(3-2*value); }
+  function animatedHand(parent, source, side, palmCount, fingerCounts) {
+    // Skin the existing geometry rather than adding a draw call per finger.
+    // The forearm stays anchored while the wrist blends into the palm.
+    var skin=new T.SkinnedMesh(source.geometry,source.material);
+    skin.name=source.name;skin.castShadow=true;skin.receiveShadow=true;
+    parent.remove(source);parent.add(skin);
+    function bone(name,x,y,z,ancestor) {
+      var b=new T.Bone();b.name=name;b.position.set(x,y,z);ancestor.add(b);return b;
+    }
+    var label=side<0?'left':'right';
+    var anchor=bone(label+'-forearm',0,0,0,skin);
+    var wrist=bone(label+'-wrist',0,-.36,.045,anchor);
+    var bones=[anchor,wrist],fingers=[],tips=[];
+    for(var f=0;f<4;f++) {
+      var proximal=bone(label+'-finger-'+f,(f-1.5)*.082,-.14,.075,wrist);
+      var distal=bone(label+'-finger-'+f+'-tip',0,-.12,.05,proximal);
+      bones.push(proximal,distal);fingers.push(proximal);tips.push(distal);
+    }
+    var thumb=bone(label+'-thumb',side*-.145,-.10,.125,wrist);
+    var thumbTip=bone(label+'-thumb-tip',side*-.055,0,.065,thumb);
+    bones.push(thumb,thumbTip);
+    var geometry=skin.geometry,positions=geometry.getAttribute('position'),uv=geometry.getAttribute('uv');
+    var indices=new Uint16Array(positions.count*4),weights=new Float32Array(positions.count*4);
+    var finger=0,end=palmCount+fingerCounts[0];
+    for(var i=0;i<positions.count;i++) {
+      var at=i*4;
+      if(i<palmCount) {
+        var x=positions.getX(i),y=positions.getY(i),z=positions.getZ(i);
+        var wristWeight=smooth01((-y-.28)/.14);
+        var thumbWeight=smooth01((-side*x-.105)/.085)*smooth01((z-.115)/.11)*smooth01((-.32-y)/.09)*smooth01((y+.59)/.10);
+        var tipWeight=smooth01((-side*x-.16)/.075);
+        indices[at]=0;indices[at+1]=1;indices[at+2]=10;indices[at+3]=11;
+        weights[at]=1-wristWeight;weights[at+1]=wristWeight*(1-thumbWeight);
+        weights[at+2]=wristWeight*thumbWeight*(1-tipWeight);weights[at+3]=wristWeight*thumbWeight*tipWeight;
+      } else {
+        while(i>=end&&finger<3){finger++;end+=fingerCounts[finger];}
+        var flex=smooth01((uv.getY(i)-.28)/.32);
+        indices[at]=2+finger*2;indices[at+1]=3+finger*2;
+        weights[at]=1-flex;weights[at+1]=flex;
+      }
+    }
+    geometry.setAttribute('skinIndex',new T.Uint16BufferAttribute(indices,4));
+    geometry.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4));
+    skin.bind(new T.Skeleton(bones));
+    skin.computeBoundingSphere();skin.boundingSphere.radius+=.25;
+    return {skin:skin,wrist:wrist,fingers:fingers,tips:tips,thumb:thumb,thumbTip:thumbTip};
+  }
   window.MSBuildMahasonaBody = function () {
     var G = window.MSCharacterGeometry;
     var maps = {
@@ -64,7 +112,7 @@
         volume -= .026 * mound(x,y,0,-.01,.43,.021);
         return [x,y,z+front*volume];
       });
-    var arms=[], elbows=[], legs=[], knees=[];
+    var arms=[], elbows=[], legs=[], knees=[],hands=[],digits=[],fingerTips=[],thumbs=[],thumbTips=[],handSkins=[];
     [-1,1].forEach(function (s, side) {
       var arm = G.group(chest,side?'armR':'armL',s*.49,.23,.005);
       G.loft(arm,'shaped-upper-arm',materials.skin,[[.19,.015,.015],[.13,.175,.19],[.01,.23,.235],[-.15,.20,.205],[-.30,.145,.16],[-.42,.11,.12],[-.45,.095,.105]],24,20,
@@ -77,12 +125,16 @@
       parts.push({p:[s*-.145,-.46,.17],s:[.076,.115,.077],r:[0,0,s*-.65]},
         {p:[s*-.21,-.46,.245],s:[.067,.07,.063]});
       var hand=G.sculpt(elbow,'sculpted-forearm-and-grasping-hand',materials.skin,[[-.31,-.72,-.16],[.31,.15,.36]],.055,parts,.032);
-      var fingers=[hand];
+      var palmCount=hand.geometry.getAttribute('position').count,fingerCounts=[],fingers=[hand];
       for(var f=0;f<4;f++) {
         var fx=(f-1.5)*.082, drop=(f===1||f===2)?.025:0;
-        fingers.push(G.tube(elbow,'curled-finger',materials.skin,[[fx,-.50,.12,.044],[fx,-.62-drop,.155,.041],[fx,-.715-drop,.21,.037],[fx,-.675-drop,.275,.035],[fx,-.605-drop,.276,.027]],8,14));
+        var digit=G.tube(elbow,'curled-finger',materials.skin,[[fx,-.50,.12,.044],[fx,-.62-drop,.155,.041],[fx,-.715-drop,.21,.037],[fx,-.675-drop,.275,.035],[fx,-.605-drop,.276,.027]],8,14);
+        fingerCounts.push(digit.geometry.index.count);fingers.push(digit);
       }
-      G.merge(elbow,'sculpted-forearm-and-grasping-hand',materials.skin,fingers);
+      var joined=G.merge(elbow,'sculpted-forearm-and-grasping-hand',materials.skin,fingers);
+      var animated=animatedHand(elbow,joined,s,palmCount,fingerCounts);
+      hands.push(animated.wrist);digits.push(animated.fingers);fingerTips.push(animated.tips);
+      thumbs.push(animated.thumb);thumbTips.push(animated.thumbTip);handSkins.push(animated.skin);
       arms.push(arm); elbows.push(elbow);
       var leg=G.group(body,side?'legR':'legL',s*.21,.97,0);
       G.loft(leg,'sculpted-thigh',materials.skin,[[.04,.13,.15],[-.06,.20,.205],[-.23,.18,.19],[-.38,.12,.135],[-.45,.105,.12]],24,16);
@@ -107,6 +159,7 @@
     body.scale.setScalar(factor);body.position.y=-box.min.y*factor;
     var baseY=body.position.y;
     return {model:root,maps:maps,materials:materials,eyes:face.eyes,face:face,skirt:skirt,baseY:baseY,
-      rig:{body:body,chest:chest,head:head,jaw:jaw,armL:arms[0],armR:arms[1],legL:legs[0],legR:legs[1],elbows:elbows,knees:knees}};
+      rig:{body:body,chest:chest,head:head,jaw:jaw,armL:arms[0],armR:arms[1],legL:legs[0],legR:legs[1],elbows:elbows,knees:knees,
+        hands:hands,fingers:digits,fingerTips:fingerTips,thumbs:thumbs,thumbTips:thumbTips,handSkins:handSkins}};
   };
 })();
