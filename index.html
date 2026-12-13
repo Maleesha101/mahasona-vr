@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAHA SOHONA — Light the lamps before dawn</title>
+<link rel="icon" href="data:,">
+<!--
+  MAHA SOHONA — a short first-person horror survival game in a Sinhala
+  village cemetery. Apprentice ritual healer. 3 altars. 1 demon. Dawn.
+
+  Built with A-Frame 1.7.0 (pinned exact version, vendored locally in
+  assets/vendor/ so the game also runs offline). No build step:
+    python3 -m http.server   then open http://localhost:8000
+
+  Cultural note: this is a respectful folk-tale game. No Buddha imagery,
+  no real mantras/chants — all text and sounds are invented placeholders.
+  See README.md ("Cultural guidelines").
+-->
+<script src="assets/vendor/aframe.min.js"></script>
+<style>
+  html, body { margin:0; padding:0; height:100%; overflow:hidden; background:#05080e;
+               font-family: Georgia, 'Times New Roman', serif; color:#e8ddc4; }
+  .a-enter-vr-button { z-index: 40 !important; }
+
+  /* --- fear vignette (opacity driven by fear-effects.js) --- */
+  #vignette { position:fixed; inset:0; pointer-events:none; z-index:20; opacity:0;
+    background: radial-gradient(ellipse at center, transparent 42%, rgba(0,0,0,.55) 78%, #000 100%);
+    transition: opacity .18s linear; }
+
+  /* --- HUD --- */
+  #hud { position:fixed; inset:0; pointer-events:none; z-index:30; display:none; }
+  .hud-box { position:absolute; background:rgba(8,10,14,.55); border:1px solid rgba(232,221,196,.25);
+             border-radius:6px; padding:8px 12px; font-size:14px; letter-spacing:.04em; }
+  #oil-box { top:14px; left:14px; width:190px; }
+  #oil-bar-outer { height:10px; background:#1a1408; border:1px solid #6b5322; border-radius:5px; margin-top:5px; overflow:hidden; }
+  #oil-bar { height:100%; width:100%; background:linear-gradient(90deg,#b97a1e,#f2b63d); }
+  #oil-bar.low { background:linear-gradient(90deg,#8c2f12,#d95f22); }
+  #altar-box { top:14px; right:14px; text-align:right; }
+  .altar-dot { display:inline-block; width:12px; height:12px; border-radius:50%;
+               border:1px solid #c9a84c; margin-left:5px; vertical-align:middle; background:transparent; }
+  .altar-dot.lit { background:#ffb43d; box-shadow:0 0 8px #ffb43d; }
+  #drum-box { bottom:14px; right:14px; text-align:right; }
+  #drum-bar-outer { height:8px; width:130px; background:#10131a; border:1px solid #4a4234;
+                    border-radius:4px; margin:5px 0 0 auto; overflow:hidden; }
+  #drum-bar { height:100%; width:100%; background:#9a7b4f; }
+  #prompt { position:absolute; bottom:18%; left:50%; transform:translateX(-50%);
+            font-size:19px; text-shadow:0 1px 4px #000; background:rgba(8,10,14,.5);
+            padding:7px 18px; border-radius:20px; border:1px solid rgba(232,221,196,.3); display:none; }
+  #toast { position:absolute; top:16%; left:50%; transform:translateX(-50%); font-size:22px;
+           text-shadow:0 1px 6px #000; opacity:0; transition:opacity .6s; text-align:center; }
+  #crosshair { position:absolute; top:50%; left:50%; width:5px; height:5px; margin:-2px 0 0 -2px;
+               border-radius:50%; background:rgba(232,221,196,.75); }
+
+  /* --- full-screen panels: title / win / lose --- */
+  .screen { position:fixed; inset:0; z-index:50; display:flex; flex-direction:column;
+            align-items:center; justify-content:center; text-align:center;
+            background:radial-gradient(ellipse at center, rgba(10,14,24,.72), rgba(2,3,6,.94)); }
+  .screen h1 { font-size:52px; letter-spacing:.14em; margin:0 0 4px; color:#e8ddc4;
+               text-shadow:0 0 24px rgba(255,150,40,.25); font-weight:normal; }
+  .screen h2 { font-size:34px; letter-spacing:.1em; margin:0 0 10px; font-weight:normal; }
+  .sinhala { color:#c9a84c; font-size:19px; margin-bottom:14px; }
+  .screen p { max-width:520px; line-height:1.55; font-size:16px; margin:6px 20px; }
+  .controls { font-size:14px; color:#b8ab8a; line-height:1.7; margin:10px 0 18px; }
+  .controls b { color:#e8ddc4; background:rgba(255,255,255,.08); border:1px solid rgba(232,221,196,.35);
+                border-radius:4px; padding:0 6px; font-family:inherit; }
+  .screen button { pointer-events:auto; font-family:inherit; font-size:18px; letter-spacing:.08em;
+                   background:#241a0d; color:#f2d9a0; border:1px solid #c9a84c; border-radius:6px;
+                   padding:12px 34px; cursor:pointer; }
+  .screen button:hover { background:#3a2a12; }
+  #win-screen, #lose-screen { display:none; }
+  #lose-screen h2 { color:#d95f22; }
+  #win-screen h2 { color:#ffd98a; }
+</style>
+</head>
+<body>
+
+<!-- ======================= 3D SCENE ======================= -->
+<a-scene dawn
+  fog="type: exponential; color: #0a0f1a; density: 0.045"
+  background="color: #0b1220"
+  renderer="antialias: true; shadowMapEnabled: true; shadowMapType: PCFSoftShadowMap"
+  vr-mode-ui="enabled: true">
+
+  <!-- moonlight -->
+  <a-light id="ambient-light" type="ambient" color="#36486e" intensity="0.9"></a-light>
+  <a-light id="moon-light" type="directional" color="#9db8ff" intensity="0.9"
+           position="-18 30 -14" cast-shadow="true"
+           shadow-camera-left="-30" shadow-camera-right="30"
+           shadow-camera-top="30" shadow-camera-bottom="-30"></a-light>
+
+  <!-- moon disc -->
+  <a-sphere position="-26 34 -52" radius="2.4"
+            material="color:#dfe8ff; emissive:#aebfe8; emissiveIntensity:0.9; fog:false"></a-sphere>
+
+  <!-- ground -->
+  <a-circle id="ground" rotation="-90 0 0" radius="34" position="0 0 0"
+            material="color:#1b2314; roughness:1" receive-shadow="true"></a-circle>
+
+  <!-- procedural scatter (gravestones, paths, boundary trees) -->
+  <a-entity scenery></a-entity>
+
+  <!-- ============ BANYAN TREE (centre) ============ -->
+  <a-entity id="banyan" position="0 0 0" data-collider="0,0,2.1">
+    <a-cylinder position="0 3 0" geometry="primitive: cylinder; radiusTop: 1.15; radiusBottom: 1.7; height: 6"
+                material="color:#4a3826; roughness:1" cast-shadow="true"></a-cylinder>
+    <!-- aerial roots reaching down -->
+    <a-cylinder position="2.2 2.4 0.6" rotation="0 0 -38" radius="0.14" height="5"
+                material="color:#3d2d1e; roughness:1"></a-cylinder>
+    <a-cylinder position="-2.4 2.4 -0.8" rotation="0 0 40" radius="0.14" height="5"
+                material="color:#3d2d1e; roughness:1"></a-cylinder>
+    <a-cylinder position="0.8 2.4 2.3" rotation="38 0 0" radius="0.14" height="5"
+                material="color:#3d2d1e; roughness:1"></a-cylinder>
+    <a-cylinder position="-0.7 2.4 -2.4" rotation="-40 0 0" radius="0.14" height="5"
+                material="color:#3d2d1e; roughness:1"></a-cylinder>
+    <!-- canopy -->
+    <a-sphere position="0 7.2 0" radius="4.4" scale="1.25 0.5 1.25"
+              material="color:#152618; roughness:1" cast-shadow="true"></a-sphere>
+    <a-sphere position="2.6 6.4 1.4" radius="2.8" scale="1 0.5 1"
+              material="color:#122214; roughness:1"></a-sphere>
+    <a-sphere position="-2.6 6.6 -1.2" radius="2.8" scale="1 0.5 1"
+              material="color:#182a1a; roughness:1"></a-sphere>
+  </a-entity>
+
+  <!-- ============ AMBALAMA (wayside hut, spawn + oil refill) ============ -->
+  <a-entity id="ambalama" position="0 0 16">
+    <a-box position="0 0.2 0" width="6.4" height="0.4" depth="4.2"
+           material="color:#5d4c36; roughness:1" receive-shadow="true"></a-box>
+    <a-cylinder position="-2.7 1.6 -1.8" radius="0.14" height="2.8" data-collider="-2.7,14.2,0.3"
+                material="color:#4a3826; roughness:1" cast-shadow="true"></a-cylinder>
+    <a-cylinder position="2.7 1.6 -1.8" radius="0.14" height="2.8" data-collider="2.7,14.2,0.3"
+                material="color:#4a3826; roughness:1" cast-shadow="true"></a-cylinder>
+    <a-cylinder position="-2.7 1.6 1.8" radius="0.14" height="2.8" data-collider="-2.7,17.8,0.3"
+                material="color:#4a3826; roughness:1" cast-shadow="true"></a-cylinder>
+    <a-cylinder position="2.7 1.6 1.8" radius="0.14" height="2.8" data-collider="2.7,17.8,0.3"
+                material="color:#4a3826; roughness:1" cast-shadow="true"></a-cylinder>
+    <!-- hip roof -->
+    <a-cone position="0 3.9 0" rotation="0 45 0" material="color:#6b543a; roughness:1" cast-shadow="true" geometry="primitive: cone; radiusBottom: 4.6; radiusTop: 0.01; height: 1.9; radialSegments: 4"></a-cone>
+    <!-- bench the player spawns beside -->
+    <a-box position="0 0.65 0.9" width="3.4" height="0.5" depth="0.9"
+           material="color:#54432e; roughness:1" data-collider="0,16.9,1.2"></a-box>
+    <!-- areca-leaf decorations hanging from the front beam -->
+    <a-cone position="-1.8 2.5 -1.95" rotation="180 0 0" material="color:#2e5b26; roughness:1" geometry="primitive: cone; radiusBottom: 0.13; radiusTop: 0.01; height: 0.55; radialSegments: 5"></a-cone>
+    <a-cone position="-0.6 2.5 -1.95" rotation="180 0 0" material="color:#2e5b26; roughness:1" geometry="primitive: cone; radiusBottom: 0.13; radiusTop: 0.01; height: 0.55; radialSegments: 5"></a-cone>
+    <a-cone position="0.6 2.5 -1.95" rotation="180 0 0" material="color:#2e5b26; roughness:1" geometry="primitive: cone; radiusBottom: 0.13; radiusTop: 0.01; height: 0.55; radialSegments: 5"></a-cone>
+    <a-cone position="1.8 2.5 -1.95" rotation="180 0 0" material="color:#2e5b26; roughness:1" geometry="primitive: cone; radiusBottom: 0.13; radiusTop: 0.01; height: 0.55; radialSegments: 5"></a-cone>
+  </a-entity>
+
+  <!-- ============ ALTARS x3 (altar.js lights them) ============ -->
+  <!-- SWAP POINT: replace each altar's primitive parts with a GLB priest
+       lamp-stand + tray model later; keep the `altar` component + index. -->
+  <a-entity id="altar-0" class="altar" position="-15 0 -9" altar="index: 0" data-collider="-15,-9,0.8">
+    <a-cylinder position="0 0.5 0" geometry="primitive: cylinder; radiusTop: 0.55; radiusBottom: 0.7; height: 1" material="color:#5d5348; roughness:1" cast-shadow="true"></a-cylinder>
+    <a-cylinder position="0 1.05 0" radius="0.1" height="0.3" material="color:#8a6d3b; roughness:0.6; metalness:0.4"></a-cylinder>
+    <a-cylinder position="0 1.25 0" geometry="primitive: cylinder; radiusTop: 0.34; radiusBottom: 0.18; height: 0.12" material="color:#8a6d3b; roughness:0.6; metalness:0.4"></a-cylinder>
+    <a-cone class="flame" position="0 1.5 0" material="color:#ffb43d; emissive:#ff8f1f; emissiveIntensity:2.2; transparent:true; opacity:0.92" visible="false" geometry="primitive: cone; radiusBottom: 0.13; radiusTop: 0.01; height: 0.42; radialSegments: 24"></a-cone>
+    <a-light class="altar-light" type="point" color="#ff9d33" intensity="0" distance="9" decay="2" position="0 1.6 0"></a-light>
+    <!-- betel-leaf offering tray -->
+    <a-box position="0 1.02 0.55" width="0.8" height="0.06" depth="0.5" material="color:#7a5c33; roughness:0.8"></a-box>
+    <a-sphere position="-0.18 1.09 0.55" scale="0.16 0.05 0.2" material="color:#2e7d32; roughness:0.7"></a-sphere>
+    <a-sphere position="0.12 1.09 0.5" scale="0.16 0.05 0.2" material="color:#388e3c; roughness:0.7"></a-sphere>
+    <a-sphere position="0.05 1.09 0.68" scale="0.16 0.05 0.2" material="color:#2e7d32; roughness:0.7"></a-sphere>
+  </a-entity>
+
+  <a-entity id="altar-1" class="altar" position="15 0 -11" altar="index: 1" data-collider="15,-11,0.8">
+    <a-cylinder position="0 0.5 0" geometry="primitive: cylinder; radiusTop: 0.55; radiusBottom: 0.7; height: 1" material="color:#5d5348; roughness:1" cast-shadow="true"></a-cylinder>
+    <a-cylinder position="0 1.05 0" radius="0.1" height="0.3" material="color:#8a6d3b; roughness:0.6; metalness:0.4"></a-cylinder>
+    <a-cylinder position="0 1.25 0" geometry="primitive: cylinder; radiusTop: 0.34; radiusBottom: 0.18; height: 0.12" material="color:#8a6d3b; roughness:0.6; metalness:0.4"></a-cylinder>
+    <a-cone class="flame" position="0 1.5 0" material="color:#ffb43d; emissive:#ff8f1f; emissiveIntensity:2.2; transparent:true; opacity:0.92" visible="false" geometry="primitive: cone; radiusBottom: 0.13; radiusTop: 0.01; height: 0.42; radialSegments: 24"></a-cone>
+    <a-light class="altar-light" type="point" color="#ff9d33" intensity="0" distance="9" decay="2" position="0 1.6 0"></a-light>
+    <a-box position="0 1.02 0.55" width="0.8" height="0.06" depth="0.5" material="color:#7a5c33; roughness:0.8"></a-box>
+    <a-sphere position="-0.18 1.09 0.55" scale="0.16 0.05 0.2" material="color:#2e7d32; roughness:0.7"></a-sphere>
+    <a-sphere position="0.12 1.09 0.5" scale="0.16 0.05 0.2" material="color:#388e3c; roughness:0.7"></a-sphere>
+    <a-sphere position="0.05 1.09 0.68" scale="0.16 0.05 0.2" material="color:#2e7d32; roughness:0.7"></a-sphere>
+  </a-entity>
+
+  <a-entity id="altar-2" class="altar" position="-2 0 -20" altar="index: 2" data-collider="-2,-20,0.8">
+    <a-cylinder position="0 0.5 0" geometry="primitive: cylinder; radiusTop: 0.55; radiusBottom: 0.7; height: 1" material="color:#5d5348; roughness:1" cast-shadow="true"></a-cylinder>
+    <a-cylinder position="0 1.05 0" radius="0.1" height="0.3" material="color:#8a6d3b; roughness:0.6; metalness:0.4"></a-cylinder>
+    <a-cylinder position="0 1.25 0" geometry="primitive: cylinder; radiusTop: 0.34; radiusBottom: 0.18; height: 0.12" material="color:#8a6d3b; roughness:0.6; metalness:0.4"></a-cylinder>
+    <a-cone class="flame" position="0 1.5 0" material="color:#ffb43d; emissive:#ff8f1f; emissiveIntensity:2.2; transparent:true; opacity:0.92" visible="false" geometry="primitive: cone; radiusBottom: 0.13; radiusTop: 0.01; height: 0.42; radialSegments: 24"></a-cone>
+    <a-light class="altar-light" type="point" color="#ff9d33" intensity="0" distance="9" decay="2" position="0 1.6 0"></a-light>
+    <a-box position="0 1.02 0.55" width="0.8" height="0.06" depth="0.5" material="color:#7a5c33; roughness:0.8"></a-box>
+    <a-sphere position="-0.18 1.09 0.55" scale="0.16 0.05 0.2" material="color:#2e7d32; roughness:0.7"></a-sphere>
+    <a-sphere position="0.12 1.09 0.5" scale="0.16 0.05 0.2" material="color:#388e3c; roughness:0.7"></a-sphere>
+    <a-sphere position="0.05 1.09 0.68" scale="0.16 0.05 0.2" material="color:#2e7d32; roughness:0.7"></a-sphere>
+  </a-entity>
+
+  <!-- ============ OIL POTS (lamp-oil.js handles pickup) ============ -->
+  <a-entity id="oil-pot-0" class="oil-pot" position="8 0 4" oil-pot>
+    <a-sphere position="0 0.32 0" scale="1 0.85 1" radius="0.34" material="color:#8a5a33; roughness:0.9"></a-sphere>
+    <a-cylinder position="0 0.62 0" geometry="primitive: cylinder; radiusTop: 0.16; radiusBottom: 0.22; height: 0.18" material="color:#75502e; roughness:0.9"></a-cylinder>
+  </a-entity>
+  <a-entity id="oil-pot-1" class="oil-pot" position="-9 0 6" oil-pot>
+    <a-sphere position="0 0.32 0" scale="1 0.85 1" radius="0.34" material="color:#8a5a33; roughness:0.9"></a-sphere>
+    <a-cylinder position="0 0.62 0" geometry="primitive: cylinder; radiusTop: 0.16; radiusBottom: 0.22; height: 0.18" material="color:#75502e; roughness:0.9"></a-cylinder>
+  </a-entity>
+  <a-entity id="oil-pot-2" class="oil-pot" position="11 0 -16" oil-pot>
+    <a-sphere position="0 0.32 0" scale="1 0.85 1" radius="0.34" material="color:#8a5a33; roughness:0.9"></a-sphere>
+    <a-cylinder position="0 0.62 0" geometry="primitive: cylinder; radiusTop: 0.16; radiusBottom: 0.22; height: 0.18" material="color:#75502e; roughness:0.9"></a-cylinder>
+  </a-entity>
+
+  <!-- ============ MAHA SOHONA (sohon-ai.js drives him) ============ -->
+  <!-- SWAP POINT: replace the primitive body below with a GLB kolam-mask
+       demon model later. Keep this entity id + sohon-ai component and
+       the .demon-eye / .demon-mouth hooks if you want the glow/fangs. -->
+  <a-entity id="sohon" position="-10 0 -14" sohon-ai>
+    <!-- ash-grey shroud: stacked tapered cylinders, no legs (he glides) -->
+    <a-cylinder position="0 0.9 0" geometry="primitive: cylinder; radiusTop: 0.62; radiusBottom: 0.95; height: 1.8"
+                material="color:#6e6e68; roughness:1" cast-shadow="true"></a-cylinder>
+    <a-cylinder position="0 2.2 0" geometry="primitive: cylinder; radiusTop: 0.48; radiusBottom: 0.62; height: 1.1"
+                material="color:#7a7a72; roughness:1" cast-shadow="true"></a-cylinder>
+    <!-- head -->
+    <a-sphere position="0 3.05 0" radius="0.42" scale="0.9 1.15 0.95"
+              material="color:#8a857a; roughness:0.9"></a-sphere>
+    <!-- mask-like face plate -->
+    <a-sphere class="demon-face" position="0 3.02 0.16" radius="0.4" scale="0.82 1.05 0.7"
+              material="color:#b7a98c; roughness:0.85"></a-sphere>
+    <!-- glowing eyes -->
+    <a-sphere class="demon-eye" position="-0.14 3.14 0.42" radius="0.055"
+              material="color:#ffd27a; emissive:#ff9d1f; emissiveIntensity:3.2; fog:false"></a-sphere>
+    <a-sphere class="demon-eye" position="0.14 3.14 0.42" radius="0.055"
+              material="color:#ffd27a; emissive:#ff9d1f; emissiveIntensity:3.2; fog:false"></a-sphere>
+    <!-- fanged mouth -->
+    <a-box class="demon-mouth" position="0 2.82 0.4" width="0.3" height="0.14" depth="0.06"
+           material="color:#1a0d0d; roughness:1"></a-box>
+    <a-cone class="fang" position="-0.09 2.78 0.44" rotation="180 0 0" material="color:#e8e2d0; roughness:0.5" geometry="primitive: cone; radiusBottom: 0.035; radiusTop: 0.01; height: 0.14; radialSegments: 6"></a-cone>
+    <a-cone class="fang" position="0.09 2.78 0.44" rotation="180 0 0" material="color:#e8e2d0; roughness:0.5" geometry="primitive: cone; radiusBottom: 0.035; radiusTop: 0.01; height: 0.14; radialSegments: 6"></a-cone>
+    <a-cone class="fang" position="0 2.93 0.44" rotation="0 0 0" material="color:#e8e2d0; roughness:0.5" geometry="primitive: cone; radiusBottom: 0.03; radiusTop: 0.01; height: 0.11; radialSegments: 6"></a-cone>
+    <!-- long arms hanging to the ground -->
+    <a-cylinder position="-0.62 1.7 0.05" rotation="0 0 10" radius="0.11" height="2.1"
+                material="color:#74746c; roughness:1"></a-cylinder>
+    <a-cylinder position="0.62 1.7 0.05" rotation="0 0 -10" radius="0.11" height="2.1"
+                material="color:#74746c; roughness:1"></a-cylinder>
+    <a-sphere position="-0.8 0.68 0.05" radius="0.14" scale="1 1.4 1" material="color:#8a857a; roughness:0.9"></a-sphere>
+    <a-sphere position="0.8 0.68 0.05" radius="0.14" scale="1 1.4 1" material="color:#8a857a; roughness:0.9"></a-sphere>
+    <!-- faint hellish light so he reads in fog at closer range -->
+    <a-light type="point" color="#ff7a26" intensity="0.55" distance="7" decay="2" position="0 2.8 0.5"></a-light>
+  </a-entity>
+
+  <!-- ============ PLAYER RIG (VR-ready: movement on rig, pose on camera) ============ -->
+  <a-entity id="playerRig" position="0 0 13" player-move drum>
+    <a-entity id="shakeRig" fear-effects ms-ui>
+      <a-camera id="playerCam" look-controls="pointerLockEnabled: true"
+                wasd-controls-enabled="false" near="0.1" far="160">
+        <!-- carried oil lamp: light lives with the camera.
+             VR note: in-headset this light follows gaze — acceptable for v1,
+             a hand-attached lamp is a NEXT STEP (see README). -->
+        <a-entity id="carried-lamp" position="0.28 -0.32 -0.55" lamp-oil>
+          <a-sphere radius="0.07" scale="1 0.7 1" material="color:#8a6d3b; roughness:0.6; metalness:0.4"></a-sphere>
+          <a-cone class="lamp-flame" position="0 0.11 0" material="color:#ffb43d; emissive:#ff8f1f; emissiveIntensity:2.4; transparent:true; opacity:0.95" geometry="primitive: cone; radiusBottom: 0.045; radiusTop: 0.01; height: 0.16; radialSegments: 24"></a-cone>
+          <a-light id="lamp-light" type="point" color="#ffb45e" intensity="1.1" distance="13" decay="2" position="0 0.15 0"></a-light>
+        </a-entity>
+      </a-camera>
+    </a-entity>
+  </a-entity>
+</a-scene>
+
+<!-- ======================= DOM HUD / SCREENS ======================= -->
+<div id="vignette"></div>
+
+<div id="hud">
+  <div id="crosshair"></div>
+  <div class="hud-box" id="oil-box">
+    Lamp oil
+    <div id="oil-bar-outer"><div id="oil-bar"></div></div>
+  </div>
+  <div class="hud-box" id="altar-box">
+    Altars lit <span id="altar-count">0 / 3</span>
+    <span class="altar-dot" id="altar-dot-0"></span><span class="altar-dot" id="altar-dot-1"></span><span class="altar-dot" id="altar-dot-2"></span>
+  </div>
+  <div class="hud-box" id="drum-box">
+    Drum <span id="drum-label">[F] ready</span>
+    <div id="drum-bar-outer"><div id="drum-bar"></div></div>
+  </div>
+  <div id="prompt"></div>
+  <div id="toast"></div>
+</div>
+
+<div class="screen" id="title-screen">
+  <h1>MAHA SOHONA</h1>
+  <div class="sinhala">මහා සෝහොන</div>
+  <p>Night in the village cemetery. You are the apprentice healer: light the
+     <b>three ritual lamps</b> before your oil dies — and before <b>Maha Sohona</b>,
+     the great cemetery demon, reaches you. When the third lamp takes fire, dawn breaks.</p>
+  <div class="controls">
+    <b>W A S D</b> move &nbsp; <b>Mouse</b> look &nbsp; <b>E</b> light altar (look at it, close)<br>
+    <b>F</b> beat drum — pushes him back (6s cooldown) &nbsp; <b>R</b> restart<br>
+    Keep your lamp fed: stand at the ambalama or find clay oil pots.<br>
+    He is fastest when you are <i>not</i> looking at him. Keep him in your gaze… but you cannot watch everywhere.
+  </div>
+  <button id="begin-btn" type="button">Begin the night</button>
+  <p style="font-size:12px;color:#8a7f63">Best with sound on. Desktop or VR (Enter VR button, bottom-right).</p>
+</div>
+
+<div class="screen" id="win-screen">
+  <h2>DAWN BREAKS</h2>
+  <div class="sinhala">උදෑසන තෙක් — dawn is coming</div>
+  <p>The third lamp catches. Grey light moves through the banyan, the mist thins,
+     and Maha Sohona folds back into the dark between the gravestones.</p>
+  <p id="win-stats"></p>
+  <button id="win-restart-btn" type="button">Play again (R)</button>
+</div>
+
+<div class="screen" id="lose-screen">
+  <h2>HE FOUND YOU IN THE DARK</h2>
+  <p>The lamp gutters out. Long arms close around you, and the cemetery keeps its secret another night.</p>
+  <p id="lose-stats"></p>
+  <button id="lose-restart-btn" type="button">Try again (R)</button>
+</div>
+
+<!-- components: load order = dependencies first -->
+<script src="js/game-state.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/player-move.js"></script>
+<script src="js/scenery.js"></script>
+<script src="js/lamp-oil.js"></script>
+<script src="js/altar.js"></script>
+<script src="js/sohon-ai.js"></script>
+<script src="js/drum.js"></script>
+<script src="js/fear-effects.js"></script>
+<script src="js/dawn.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

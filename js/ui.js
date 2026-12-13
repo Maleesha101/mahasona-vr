@@ -1,0 +1,149 @@
+/*
+ * ui.js — DOM HUD + screens wiring (component `ms-ui`, on #shakeRig).
+ *
+ * Owns: title/win/lose screens, begin & restart buttons, pointer-lock
+ * lifecycle, oil bar, altar dots, drum cooldown bar, toast + context
+ * prompt, run timer, and per-frame MSAudio.update().
+ */
+(function () {
+  'use strict';
+
+  function fmtTime(sec) {
+    var m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  function grab(id) { return document.getElementById(id); }
+
+  function lockPointer(canvas) {
+    if (!canvas || document.pointerLockElement === canvas) return;
+    try {
+      var r = canvas.requestPointerLock();
+      if (r && r.catch) r.catch(function () { /* cooldown after Esc; click again */ });
+    } catch (e) { /* headless / unsupported: desktop drag-look still works */ }
+  }
+
+  AFRAME.registerComponent('ms-ui', {
+    init: function () {
+      var MS = window.MS;
+      this.hud = grab('hud');
+      this.oilBar = grab('oil-bar');
+      this.altarCount = grab('altar-count');
+      this.dots = [grab('altar-dot-0'), grab('altar-dot-1'), grab('altar-dot-2')];
+      this.drumBar = grab('drum-bar');
+      this.drumLabel = grab('drum-label');
+      this.promptEl = grab('prompt');
+      this.toastEl = grab('toast');
+      this.titleScreen = grab('title-screen');
+      this.winScreen = grab('win-screen');
+      this.loseScreen = grab('lose-screen');
+      this.canvas = document.querySelector('canvas');
+      this.promptUntil = 0;
+      this.toastUntil = 0;
+      this.lastLowWarning = 0;
+
+      MS.ui = { hud: this.hud, winScreen: this.winScreen, loseScreen: this.loseScreen };
+
+      var self = this;
+
+      // --- begin ---
+      grab('begin-btn').addEventListener('click', function () {
+        if (window.MSAudio) window.MSAudio.ensure();
+        MS.started = true;
+        self.titleScreen.style.display = 'none';
+        self.hud.style.display = 'block';
+        MS.setPlaying(true);
+        lockPointer(self.canvas);
+      });
+
+      // --- restart buttons ---
+      [grab('win-restart-btn'), grab('lose-restart-btn')].forEach(function (btn) {
+        btn.addEventListener('click', function () { self.doReset(); });
+      });
+
+      // click canvas to re-lock pointer after Esc
+      if (this.canvas) {
+        this.canvas.addEventListener('click', function () {
+          if (MS.playing) lockPointer(self.canvas);
+        });
+      }
+
+      // --- toasts + prompt (from anywhere via MS.emit) ---
+      window.addEventListener('ms-toast', function (e) {
+        self.toastEl.textContent = e.detail.text;
+        self.toastEl.style.opacity = '1';
+        self.toastUntil = performance.now() + 2600;
+      });
+      window.addEventListener('ms-prompt', function (e) {
+        self.promptEl.textContent = e.detail.text;
+        self.promptEl.style.display = 'block';
+        self.promptUntil = performance.now() + 220; // altar re-emits each frame in range
+      });
+
+      // --- end-of-run stats ---
+      window.addEventListener('ms-game-over', function () {
+        grab('lose-stats').textContent =
+          'Altars lit: ' + MS.altarsLit + ' / ' + MS.altarsTotal +
+          ' · Survived ' + fmtTime(MS.time);
+      });
+      window.addEventListener('ms-win', function () {
+        grab('win-stats').textContent =
+          'All three lamps lit in ' + fmtTime(MS.time) +
+          ' · Lamp oil remaining: ' + Math.round(MS.oil) + '%';
+      });
+      window.addEventListener('ms-reset', function () {
+        self.hud.style.display = 'block';
+        self.promptEl.style.display = 'none';
+        self.toastEl.style.opacity = '0';
+        if (window.MSAudio) window.MSAudio.dawnMode = false;
+      });
+    },
+
+    doReset: function () {
+      window.MS.reset();
+    },
+
+    tick: function (time, dtMs) {
+      var MS = window.MS;
+      if (!MS) return;
+      var dt = Math.min(dtMs / 1000, 0.05);
+      if (MS.playing) MS.time += dt;
+
+      if (window.MSAudio) window.MSAudio.update(dt);
+
+      // oil bar
+      var oilPct = Math.round(MS.oil);
+      this.oilBar.style.width = oilPct + '%';
+      this.oilBar.className = MS.oil < 25 ? 'low' : '';
+
+      // low-oil warning (throttled)
+      if (MS.playing && MS.oil < 18 && MS.oil > 0 &&
+          MS.time - this.lastLowWarning > 12) {
+        this.lastLowWarning = MS.time;
+        MS.emit('ms-toast', { text: 'Your lamp gutters — find oil at a pot or the ambalama!' });
+      }
+
+      // altar dots + count
+      this.altarCount.textContent = MS.altarsLit + ' / ' + MS.altarsTotal;
+      for (var i = 0; i < this.dots.length; i++) {
+        if (this.dots[i]) this.dots[i].className = 'altar-dot' + (i < MS.altarsLit ? ' lit' : '');
+      }
+
+      // drum cooldown bar (6 s)
+      var now = performance.now();
+      var remain = Math.max(0, MS.drumReadyAt - now);
+      var ready = remain <= 0;
+      this.drumBar.style.width = (ready ? 100 : 100 - (remain / 6000) * 100) + '%';
+      this.drumLabel.textContent = ready ? '[F] ready' : 'resting…';
+
+      // prompt expiry
+      if (this.promptEl.style.display !== 'none' && now > this.promptUntil) {
+        this.promptEl.style.display = 'none';
+      }
+      // toast expiry
+      if (this.toastEl.style.opacity === '1' && now > this.toastUntil) {
+        this.toastEl.style.opacity = '0';
+      }
+    }
+  });
+})();
