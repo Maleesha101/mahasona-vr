@@ -22,6 +22,7 @@
     init: function () {
       this.light = this.el.querySelector('#lamp-light');
       this.lantern = this.el.querySelector('[lantern-model]');
+      this.hand = this.el.querySelector('[player-lantern-hand]');
       this.rig = document.getElementById('playerRig');
       this.ambalama = new AFRAME.THREE.Vector3(0, 0, 16);
       this.pos = new AFRAME.THREE.Vector3();
@@ -64,6 +65,8 @@
       if (this.light) this.light.setAttribute('intensity', (18 * glow).toFixed(3));
       var model = this.lantern && this.lantern.components['lantern-model'];
       if (model) model.setGlow(glow);
+      var hand = this.hand && this.hand.components['player-lantern-hand'];
+      if (hand) hand.setGlow(glow);
     },
 
     /* Called by oil-pot when the player walks over a pot. */

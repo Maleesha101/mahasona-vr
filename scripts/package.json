@@ -8,7 +8,8 @@
     "preview:character": "node preview-character.mjs",
     "test:hands": "node test-hand-motion.mjs",
     "test:morning": "node test-morning-difficulty.mjs",
-    "test:lanterns": "node test-lantern-foliage.mjs"
+    "test:lanterns": "node test-lantern-foliage.mjs",
+    "test:player-hand": "node test-player-hand.mjs"
   },
   "devDependencies": {
     "puppeteer-core": "26.1.0"

@@ -270,11 +270,11 @@
     <a-entity id="shakeRig" fear-effects ms-ui>
       <a-camera id="playerCam" look-controls="pointerLockEnabled: true"
                 wasd-controls-enabled="false" near="0.1" far="160">
-        <!-- carried patterned lantern: light lives with the camera.
-             VR note: in-headset this light follows gaze — acceptable for v1,
-             a hand-attached lamp is a NEXT STEP (see README). -->
+        <!-- First-person hand and lantern share one camera-relative origin.
+             In VR this is a cosmetic grip; controller tracking is a next step. -->
         <a-entity id="carried-lamp" position="0.32 -0.48 -0.65" lamp-oil>
           <a-entity id="carried-lantern" scale="0.42 0.42 0.42" rotation="0 15 0" lantern-model="carried: true"></a-entity>
+          <a-entity id="player-lantern-hand" player-lantern-hand></a-entity>
           <a-light id="lamp-light" type="point" color="#ffb45e" intensity="18" distance="13" decay="2" position="0 0.19 0"></a-light>
         </a-entity>
       </a-camera>
@@ -377,6 +377,7 @@
 <script src="js/lamp-oil.js"></script>
 <script src="js/altar.js"></script>
 <script src="js/character-geometry.js"></script>
+<script src="js/player-hand.js"></script>
 <script src="js/mahasona-face.js"></script>
 <script src="js/mahasona-body.js"></script>
 <script src="js/mahasona-model.js"></script>

@@ -51,6 +51,10 @@ The carried lantern, Ambalama bench lantern and three altar lanterns use an
 original 3D design inspired by the supplied kumiko reference: hexagonal frames,
 patterned amber panels, stepped bases, flared roofs and hanging rings. The
 carried lantern dims with oil; altar panels illuminate only after lighting them.
+A modeled right hand grips the carrying ring, with curled fingers, a thumb and
+a short forearm with a sleeve cuff. Hand and lantern stay together when moving
+and looking around. This is a camera-attached first-person model; tracked VR controller
+hands remain part of the full VR controls work below.
 During sunrise, green foliage appears on the cemetery trees and the banyan
 canopy becomes greener. Morning exploration keeps those leaves; restarting
 restores the dark banyan and leafless tree silhouettes.
@@ -99,6 +103,7 @@ js/
   indicators.js   far-visible pulsing glow + guide beam over unlit altars
                   and a sparkle over oil pots (fog-exempt sprites)
   lantern-model.js shared original 3D lantern, patterned panels and oil/altar glow
+  player-hand.js  first-person right hand and forearm gripping the lantern ring
   lamp-oil.js     carried lantern: oil drain/refill, glow; oil-pot pickup
   altar.js        look + E interaction, lantern/light, ms-altar-lit event
   character-geometry.js original implicit surfaces, smooth lofts and curved tubes
@@ -119,6 +124,7 @@ scripts/
   test-hand-motion.mjs walking speed, hand skinning, state poses and reset
   test-morning-difficulty.mjs difficulty speeds, dawn exploration and restart
   test-lantern-foliage.mjs lantern geometry/glow and morning greenery/reset
+  test-player-hand.mjs first-person grip, visibility, movement and reset
   preview-character.mjs neutral studio turntable and cemetery previews
 docs/
   MAHASONA-ASSETS.md character implementation, budgets, external asset guide
@@ -139,6 +145,7 @@ npm --prefix scripts run test:cover    # opening screen and real game start
 npm --prefix scripts run test:hands    # actual movement and deformed hand vertices
 npm --prefix scripts run test:morning  # difficulty, morning movement and restart
 npm --prefix scripts run test:lanterns # lanterns, oil/altar glow and green dawn
+npm --prefix scripts run test:player-hand # visible grip and hand/lantern alignment
 npm --prefix scripts run preview:character # front/side/back/studio captures
 ```
 
