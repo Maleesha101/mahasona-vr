@@ -1,4 +1,4 @@
-/* Verify the supplied cover enters the actual game and unlocks its audio. */
+
 import puppeteer from 'puppeteer-core';
 import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
