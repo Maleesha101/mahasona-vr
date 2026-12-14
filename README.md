@@ -32,6 +32,15 @@ python -m http.server 8000 --bind 127.0.0.1
 # then open http://localhost:8000
 ```
 
+The container image is published to GitHub Container Registry on pushes to
+`maleesha-main-audio`:
+
+```bash
+docker pull ghcr.io/maleesha101/mahasona-vr:latest
+docker run --rm -p 8080:80 ghcr.io/maleesha101/mahasona-vr:latest
+# then open http://localhost:8080
+```
+
 Choose **Easy**, **Medium** or **Hard** on the opening screen, then click
 **Begin the night**. Click once more if the mouse doesn't look around
 (pointer lock), and play with sound on.
