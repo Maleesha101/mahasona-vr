@@ -1,4 +1,4 @@
-/* Opening design supplied by the user; isolated from HUD and end screens. */
+
 @import url('../assets/fonts/cover-fonts.css');
 #title-screen { display:block; text-align:left; overflow:hidden; background:#07040c;
   color:#c9c2b4; font-family:'Cormorant Garamond',Georgia,serif;
