@@ -5,6 +5,7 @@
  * window CustomEvents:
  *   ms-altar-lit   {index}          an altar was lit
  *   ms-game-over                    demon caught the player
+ *   ms-defeat                       defeat screen is ready
  *   ms-win                          all altars lit -> dawn
  *   ms-reset                        full state reset (restart)
  *   ms-explore                      continue walking after dawn
@@ -16,6 +17,7 @@
     playing: false,          // true only during an active run
     over: false,             // win or lose, run finished
     won: false,
+    catching: false,
     ritual: null,           // 'ready' at the third altar, 'chanting' until playback ends
     dawnComplete: false,    // sunrise transition has reached full daylight
     exploring: false,       // safe morning movement after the victory panel
@@ -68,12 +70,22 @@
     return true;
   }
 
-  function gameOver() {
+  function gameOver(playCatch) {
     if (MS.over || MS.ritual) return;
     MS.over = true; MS.playing = false; MS.exploring = false;
+    MS.catching = !!playCatch;
     emit('ms-game-over');
-    if (MS.ui.loseScreen) show(MS.ui.loseScreen, true);
     if (document.pointerLockElement) document.exitPointerLock();
+    if (MS.ui.hud) MS.ui.hud.style.display = 'none';
+
+    function showDefeat() {
+      if (!MS.over || MS.won) return;
+      MS.catching = false;
+      show(MS.ui.loseScreen, true);
+      emit('ms-defeat');
+    }
+    if (playCatch) playCatch(showDefeat);
+    else showDefeat();
   }
 
   function win() {
@@ -86,6 +98,7 @@
 
   function reset() {
     MS.ritual = null;
+    MS.catching = false;
     MS.oil = 100;
     MS.altarsLit = 0;
     MS.demonDistance = 999;

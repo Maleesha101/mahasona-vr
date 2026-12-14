@@ -164,6 +164,8 @@
       var stare = Math.max(0, this.fwd.dot(this.dir));
       MS.demonStare = stare;
       var lookedAt = stare > 0.86 && dist < 28;
+      var lampOut = MS.oil <= 0;
+      var pinned = lookedAt && !lampOut;
       var stunned = this.elapsed < this.stunUntil;
       this.unseenFor = lookedAt ? 0 : this.unseenFor + dt;
       if (lookedAt && !this.lookedLast) this.attentionUntil = this.elapsed + 1500;
@@ -171,7 +173,9 @@
 
       // A visible, audible wind-up always precedes a chase burst.
       if (!stunned) {
-        if (dist >= 26) {
+        if (lampOut && (this.phase === 'roam' || this.phase === 'lurk')) {
+          this.setPhase('stalk');
+        } else if (!lampOut && dist >= 26) {
           if (this.phase !== 'roam') this.setPhase('roam');
         } else if (this.phase === 'roam') {
           this.setPhase('lurk', 2200);
@@ -182,9 +186,9 @@
         } else if (this.phase === 'chase' && this.elapsed >= this.phaseUntil) {
           this.setPhase('stalk'); this.nextLurkAt = this.elapsed + 4500;
         } else if (this.phase === 'stalk') {
-          if (this.elapsed >= this.nextRoarAt && this.unseenFor > 0.7 && dist < 20) {
+          if (this.elapsed >= this.nextRoarAt && (lampOut || this.unseenFor > 0.7) && dist < 20) {
             this.setPhase('roar', 1550);
-          } else if (this.elapsed >= this.nextLurkAt && dist > 7) {
+          } else if (!lampOut && this.elapsed >= this.nextLurkAt && dist > 7) {
             this.setPhase('lurk', 2600);
             this.nextLurkAt = this.elapsed + 15000;
           }
@@ -198,11 +202,11 @@
         this.phase === 'stalk' ? this.data.stalkSpeed :
         this.phase === 'roam' ? this.data.roamSpeed : 0;
       speed *= oilFactor * altarFactor * MS.difficultyMultiplier;
-      if (lookedAt) speed *= 0.1;
+      if (pinned) speed *= 0.1;
       if (stunned) speed = 0;
       this.speed = speed;
       this.state = stunned ? 'stunned' :
-        lookedAt && speed > 0 ? 'pinned' : this.phase;
+        pinned && speed > 0 ? 'pinned' : this.phase;
       MS.demonState = this.state;
 
       var previousX = pos.x, previousZ = pos.z;
@@ -238,7 +242,10 @@
         this.headYaw += (headTarget - this.headYaw) * (1 - Math.exp(-dt * headRate));
       }
 
-      if (dist < this.data.catchDistance && !stunned) MS.gameOver();
+      if (dist < this.data.catchDistance && !stunned) {
+        var animation = this.el.components['mahasona-catch'];
+        MS.gameOver(animation && animation.start.bind(animation));
+      }
     }
   });
 })();

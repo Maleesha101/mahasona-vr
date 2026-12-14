@@ -228,12 +228,32 @@ try {
   check('W moves in camera-forward direction', await page.evaluate(z => document.getElementById('playerRig').object3D.position.z < z - 0.5, zBefore));
   await shot('game');
 
-  const oilBefore = await page.evaluate(() => {
-    document.getElementById('playerRig').setAttribute('position', '6 0 -4');
-    return MS.oil;
+  const oil = await page.evaluate(() => {
+    const lamp = document.getElementById('carried-lamp').components['lamp-oil'];
+    const lantern = document.getElementById('carried-lantern').components['lantern-model'];
+    const brightness = () => [
+      document.getElementById('lamp-light').getObject3D('light').intensity,
+      lantern.glowMaterial.emissiveIntensity,
+      lantern.coreMaterial.emissiveIntensity,
+      lantern.carriedMaterials.frame.emissiveIntensity
+    ];
+    document.getElementById('playerRig').object3D.position.set(6, 0, -4);
+    MS.oil = 100;
+    lamp.tick(0, 0);
+    const full = brightness();
+    for (let i = 0; i < 20; i++) lamp.tick(i * 50, 50);
+    const drained = 100 - MS.oil;
+    MS.oil = 0.03;
+    lamp.tick(0, 50);
+    const empty = brightness(), emptyOil = MS.oil;
+    lamp.addOil(45);
+    lamp.tick(0, 0);
+    return { full, drained, empty, emptyOil, refilled: brightness(), oil: MS.oil };
   });
-  await page.waitForFunction(oil => MS.oil < oil - 0.1, {}, oilBefore);
-  check('oil drains outside ambalama', (await state()).oil < oilBefore - 0.1);
+  check('oil drains at 1.2 per second and powers down the entire lantern at zero',
+    Math.abs(oil.drained - 1.2) < 1e-8 && oil.emptyOil === 0 && oil.empty.every(value => value === 0), JSON.stringify(oil));
+  check('refilling restores the lantern glow and light output',
+    oil.oil === 45 && oil.refilled.every((value, i) => value > 0 && value < oil.full[i]), JSON.stringify(oil));
   await page.evaluate(() => document.getElementById('playerRig').setAttribute('position', '8 0 4'));
   await wait(() => !document.getElementById('oil-pot-0').components['oil-pot'].available);
   await wait(() => document.getElementById('oil-pot-0').components['pot-glow'].sprite.visible === false);
@@ -402,14 +422,66 @@ try {
   check('main audio system starts with the game', audio.started && audio.state === 'running' && audio.growl && audio.master, JSON.stringify(audio));
 
   await reset();
-  await page.evaluate(() => {
+  const catchSequence = await page.evaluate(() => {
     const demon = document.getElementById('sohon');
-    const player = document.getElementById('playerRig').object3D.position;
-    demon.setAttribute('position', `${player.x + 0.8} 0 ${player.z}`);
-    demon.components['sohon-ai'].stunUntil = 0;
+    const player = document.getElementById('playerRig').object3D;
+    const camera = document.getElementById('playerCam').object3D;
+    const lamp = document.getElementById('carried-lamp').components['lamp-oil'];
+    const animation = demon.components['mahasona-catch'];
+    const ai = demon.components['sohon-ai'];
+    const model = demon.components['mahasona-model'];
+    const loseScreen = document.getElementById('lose-screen');
+    player.position.set(0, 0, 8);
+    camera.rotation.set(0, 0, 0);
+    demon.object3D.position.set(0, 0, 5);
+    ai.stunUntil = 0;
+    ai.nextRoarAt = 1e6;
+    MS.oil = 0;
+    ai.tick(0, 50);
+    const huntsInDark = MS.demonStare > 0.99 && ai.state === 'stalk' && ai.speed > ai.data.stalkSpeed;
+    lamp.addOil(45);
+    ai.tick(0, 50);
+    const refillRestoresGaze = ai.state === 'pinned' && ai.speed < ai.data.stalkSpeed * 0.2;
+    MS.oil = 0;
+    for (let i = 0; i < 40 && MS.playing; i++) ai.tick(i * 50, 50);
+    const caughtWhileStaring = MS.catching && MS.demonStare > 0.99;
+    const started = MS.over && !MS.playing && MS.catching && getComputedStyle(loseScreen).display === 'none';
+    const openHand = model.rig.fingers[0][0].rotation.x;
+    for (let i = 0; i < 18; i++) animation.tick(i * 50, 50);
+    const openJaw = model.rig.jaw.rotation.x;
+    const closedHand = model.rig.fingers[0][0].rotation.x;
+    for (let i = 0; i < 5; i++) animation.tick(i * 50, 50);
+    const closedJaw = model.rig.jaw.rotation.x;
+    for (let i = 0; i < 15; i++) animation.tick(i * 50, 50);
+    return { huntsInDark, refillRestoresGaze, caughtWhileStaring, started, openHand, closedHand, openJaw, closedJaw,
+      finished: !MS.catching && animation.fade.material.opacity === 1 && getComputedStyle(loseScreen).display === 'flex' };
   });
-  await wait(() => MS.over && !MS.won);
-  check('demon catch still ends run', await page.evaluate(() => document.getElementById('lose-screen').style.display !== 'none'));
+  check('Mahasona hunts and catches a staring player in the dark, and oil restores gaze protection',
+    catchSequence.huntsInDark && catchSequence.refillRestoresGaze && catchSequence.caughtWhileStaring, JSON.stringify(catchSequence));
+  check('catch ends gameplay and animates a grab and bite before showing defeat',
+    catchSequence.started && catchSequence.openJaw > 0.7 && catchSequence.closedJaw < 0.2 &&
+    catchSequence.openHand - catchSequence.closedHand > 0.7 && catchSequence.finished, JSON.stringify(catchSequence));
+  await reset();
+  const catchRestart = await page.evaluate(() => {
+    const demon = document.getElementById('sohon');
+    const animation = demon.components['mahasona-catch'];
+    const ai = demon.components['sohon-ai'];
+    const player = document.getElementById('playerRig').object3D.position;
+    const lamp = document.getElementById('carried-lamp').object3D;
+    const lampHeight = lamp.position.y;
+    demon.object3D.position.copy(player).add(new AFRAME.THREE.Vector3(0, 0, 0.8));
+    ai.tick(0, 50);
+    const started = MS.catching;
+    for (let i = 0; i < 12; i++) animation.tick(i * 50, 50);
+    const lampDropped = lamp.position.y < lampHeight - 0.5;
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyR' }));
+    for (let i = 0; i < 40; i++) animation.tick(i * 50, 50);
+    return started && lampDropped && lamp.position.y === lampHeight &&
+      !MS.catching && MS.playing && !MS.over && !animation.fade.parent &&
+      document.getElementById('playerCam').getAttribute('look-controls').enabled &&
+      getComputedStyle(document.getElementById('lose-screen')).display === 'none';
+  });
+  check('restarting during a catch restores the lantern and look controls', catchRestart);
   await reset();
   await page.evaluate(() => ['altar-0', 'altar-1', 'altar-2'].forEach(id => document.getElementById(id).components.altar.lightAltar()));
   check('third lamp pauses the night for the final ritual', await page.evaluate(() =>

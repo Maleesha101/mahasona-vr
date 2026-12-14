@@ -1,19 +1,17 @@
 /*
  * lamp-oil.js — the player's carried oil lamp.
  *
- * - Oil drains over time (a full lamp lasts ~3.5 minutes).
+ * - Oil drains over time (a full lamp lasts about 83 seconds).
  * - Standing < 4 m from the ambalama bench refills slowly.
  * - Clay oil pots (class .oil-pot) give a one-shot top-up and then
  *   respawn after a delay (component `oil-pot` below).
- * - Light intensity + lantern panel glow track oil level; the light gutters
- *   when oil is nearly gone. Near-zero oil does NOT kill the player —
- *   the demon simply gets much bolder (see sohon-ai.js), and the
- *   ambalama/pots are the way back. HUD bar lives in ui.js.
+ * - Light intensity and panel glow follow the oil level and go out at zero.
+ *   Refilling the lamp restores its light. The HUD bar lives in ui.js.
  */
 (function () {
   'use strict';
 
-  var DRAIN_PER_SEC = 0.48;   // 100 oil ≈ 208 s of light
+  var DRAIN_PER_SEC = 1.2;
   var REFILL_PER_SEC = 22;    // at the ambalama
   var POT_OIL = 45;           // per clay pot
   var POT_RESPAWN_S = 45;
@@ -60,9 +58,9 @@
       var nervous = 0.025 + (1 - level) * 0.06 + (MS.fear || 0) * 0.025;
       var flick = 1 - nervous * (0.5 + 0.5 * Math.sin(this.flickerT * 2.1) *
         Math.sin(this.flickerT * 0.7));
-      var glow = (0.025 + 0.975 * level) * flick;
+      var glow = level > 0 ? (0.025 + 0.975 * level) * flick : 0;
 
-      if (this.light) this.light.setAttribute('intensity', (18 * glow).toFixed(3));
+      if (this.light) this.light.setAttribute('light', 'intensity', 18 * glow);
       var model = this.lantern && this.lantern.components['lantern-model'];
       if (model) model.setGlow(glow);
       var hand = this.hand && this.hand.components['player-lantern-hand'];
