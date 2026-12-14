@@ -1,12 +1,14 @@
 # MAHA SOHONA
 
+https://maleesha101.github.io/mahasona-vr/
+
 A short first-person horror-survival game in a Sinhala village cemetery.
 You are an apprentice ritual healer. Before dawn you must light **three
 ritual altars** — while **Maha Sohona**, the great cemetery demon
 (*Maha Sohon Yaka*), stalks the gravestones.
 
-> He is fastest when you are **not** looking at him. Stare to pin him —
-> but you can't light an altar and watch him at the same time.
+> While your lantern is lit, looking directly at Mahasona slows him down.
+> When the lantern goes out, he can come after you even while you watch him.
 
 Built with [A-Frame](https://aframe.io) 1.7.0. No build step or downloaded
 character media: scenery, character meshes and textures are original procedural
@@ -47,12 +49,29 @@ collision boundaries. Your completion time, oil and lit altars stay fixed,
 Mahasona stays defeated, and the morning ambience continues. Press **R** or
 release the mouse with **Esc** and click **New night** to restart.
 
+The carried lantern, Ambalama bench lantern and three altar lanterns use an
+original 3D design inspired by the supplied kumiko reference: hexagonal frames,
+patterned amber panels, stepped bases, flared roofs and hanging rings. The
+carried lantern dims with oil; altar panels illuminate only after lighting them.
+A modeled right hand grips the carrying ring, with curled fingers, a thumb and
+a short forearm with a sleeve cuff. Hand and lantern stay together when moving
+and looking around. This is a camera-attached first-person model; tracked VR controller
+hands remain part of the full VR controls work below.
+During sunrise, green foliage appears on the cemetery trees and the banyan
+canopy becomes greener. Morning exploration keeps those leaves; restarting
+restores the dark banyan and leafless tree silhouettes.
+
 Mahasona walks at 1.35 m/s while stalking and 0.93 m/s while roaming, a 1.5×
 increase. His wrists turn and his fingers flex at rest and while walking;
 he splays his hands during roars and reaches forward during chases. Hand motion
 uses two skinned meshes, preserving the existing geometry and mesh count.
 
-## Controls (desktop)
+## Controls
+
+On phones and tablets, use the left on-screen joystick to move, drag the
+scene to look around, and tap **Light** or **Drum** for actions.
+
+**Desktop**
 
 | Key | Action |
 |---|---|
@@ -65,9 +84,9 @@ uses two skinned meshes, preserving the existing geometry and mesh count.
 Use the on-screen **Enter VR** button to enter headset mode. A-Frame's default
 **F** fullscreen shortcut is disabled so it cannot conflict with the drum.
 
-**Lamp oil** drains constantly. Refill by standing at the **ambalama**
-(wayside hut you spawn beside) or by walking over **clay oil pots**.
-Low oil doesn't kill you — but *he* gets bolder when your lamp gutters.
+**Lamp oil** lasts about 83 seconds from full. Refill by standing at the
+**ambalama** (the wayside hut by your spawn) or walking over **clay oil pots**.
+At zero oil, the lantern goes dark. Refilling it restores the light and gaze protection.
 
 ## Project structure
 
@@ -90,8 +109,10 @@ js/
                   cloth) applied via .tex-* classes, moon glow, star field
   indicators.js   far-visible pulsing glow + guide beam over unlit altars
                   and a sparkle over oil pots (fog-exempt sprites)
-  lamp-oil.js     carried lamp: oil drain/refill, flicker; oil-pot pickup
-  altar.js        look + E interaction, flame/light, ms-altar-lit event
+  lantern-model.js shared original 3D lantern, patterned panels and oil/altar glow
+  player-hand.js  first-person right hand and forearm gripping the lantern ring
+  lamp-oil.js     carried lantern: oil drain/refill, glow; oil-pot pickup
+  altar.js        look + E interaction, lantern/light, ms-altar-lit event
   character-geometry.js original implicit surfaces, smooth lofts and curved tubes
   mahasona-face.js horned face, modeled grin, eyes, hair and goatee
   mahasona-body.js red muscular body, grasping hands, legs and waist wrap
@@ -101,13 +122,16 @@ js/
   drum.js         F key, cooldown, pushback+stun via sohon-ai.applyDrum()
   fear-effects.js gentle fog + steady desktop vignette; no camera movement
   audio.js        main-branch music, ambience and spatial sound effects
-  dawn.js         win transition: sky/fog/light lerp to sunrise (~9 s)
+  daylight-foliage.js instanced tree crowns and banyan greenery during sunrise
+  dawn.js         win transition: sky/fog/light/foliage lerp to sunrise (~9 s)
   ui.js           HUD bars/dots, screens, buttons, toasts, prompt, timer
 scripts/
   test-game.mjs   Chrome/Edge smoke test (script/asset errors = fail)
   test-cover.mjs  desktop/mobile cover, local fonts and button/Enter start
   test-hand-motion.mjs walking speed, hand skinning, state poses and reset
   test-morning-difficulty.mjs difficulty speeds, dawn exploration and restart
+  test-lantern-foliage.mjs lantern geometry/glow and morning greenery/reset
+  test-player-hand.mjs first-person grip, visibility, movement and reset
   preview-character.mjs neutral studio turntable and cemetery previews
 docs/
   MAHASONA-ASSETS.md character implementation, budgets, external asset guide
@@ -127,6 +151,8 @@ node scripts/test-game.mjs             # gameplay checks + screenshots
 npm --prefix scripts run test:cover    # opening screen and real game start
 npm --prefix scripts run test:hands    # actual movement and deformed hand vertices
 npm --prefix scripts run test:morning  # difficulty, morning movement and restart
+npm --prefix scripts run test:lanterns # lanterns, oil/altar glow and green dawn
+npm --prefix scripts run test:player-hand # visible grip and hand/lantern alignment
 npm --prefix scripts run preview:character # front/side/back/studio captures
 ```
 
@@ -138,22 +164,8 @@ camera comfort and the optional GLB fallback. Set
 are written to `scripts/shots/`. Headless checks do not certify headset frame
 rate, audio localization or comfort; test those on the target headset over HTTPS.
 
-## Deploy (GitHub Pages / Netlify) — needed for HTTPS headset testing
-
-VR requires a **secure context** (HTTPS), so `localhost` alone won't cut it
-on a headset. The game is fully static — deploy as-is:
-
-**GitHub Pages**
-1. Push this folder to a GitHub repo.
-2. Repo → Settings → Pages → Source: *Deploy from a branch* → `main` / root.
-3. Your game is live at `https://<user>.github.io/<repo>/`.
-
-**Netlify**
-1. Drag this folder onto <https://app.netlify.com/drop>, or connect the repo.
-2. No build command, publish directory = project root.
-3. Live at `https://<name>.netlify.app`.
-
-Then open that HTTPS URL in the Quest browser (or `adb`/Meta Quest Link).
+##  Live URL
+https://maleesha101.github.io/mahasona-vr/
 
 ## Entering VR
 
@@ -189,11 +201,9 @@ headset browser), then *Enter VR* to look around in-headset.
 - **No frameworks/build step**; plain `<script>` components, one concern
   each, sharing state through a tiny `window.MS` object + DOM CustomEvents
   (`ms-altar-lit`, `ms-win`, `ms-reset`, `ms-toast`, `ms-prompt`).
-- **Oil at zero ≠ death.** The lamp gutters but the run continues; the
-  demon speeds up as oil falls. Death is only by being caught. This keeps
-  the pressure readable and the ambalama/pots meaningful.
-- **Staring freezes him** (within ~28 m, roughly fog visibility) — the
-  core tension: safety vs. progress.
+- **Looking directly at Mahasona** reduces his movement speed to one tenth
+  within about 28 metres while the lantern has oil. When it goes out, he
+  pursues at full speed for his current oil and difficulty modifiers.
 - **The demon passes through gravestones** (he's a spirit) but is clamped
   to the cemetery; the player has simple circle colliders and a world
   radius clamp.
@@ -234,7 +244,9 @@ headset browser), then *Enter VR* to look around in-headset.
    for a licensed/original, textured and skinned GLB. The current procedural
    character is playable but is not a photorealistic sculpt. Other scenery
    swap points remain in `index.html`/`js/scenery.js`/`js/altar.js`. Keep entity
-   IDs, gameplay components and the altar `.flame`/`.altar-light` hooks.
+   IDs, gameplay components and the altar `.altar-lantern`/`.altar-light` hooks.
+   The lantern's `glow` property must continue responding to altar state.
+   Keep its `.flame` transform at the light source for spatial ignition audio.
 2. **Optional recorded sound upgrade.** The current sound assets live in
    `assets/sounds/` and are played through `MSAudio`. Replace them only with
    properly licensed nonverbal recordings, retaining mono spatial voices,

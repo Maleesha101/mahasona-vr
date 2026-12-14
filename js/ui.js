@@ -15,6 +15,84 @@
 
   function grab(id) { return document.getElementById(id); }
 
+  function setupRitualUI(scene) {
+    var modal = grab('ritual-screen'), button = grab('banish-btn');
+    var copy = grab('ritual-copy'), progress = grab('ritual-progress');
+    button.addEventListener('click', MS.banish);
+
+    // Draw the prompts in the headset and bind actions to either controller.
+    var canvas = document.createElement('canvas');
+    canvas.width = 1024; canvas.height = 512;
+    var pen = canvas.getContext('2d');
+    var THREE = AFRAME.THREE;
+    var texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    var material = new THREE.MeshBasicMaterial({ map: texture, transparent: true,
+      depthTest: false, depthWrite: false, fog: false, toneMapped: false, opacity: 0 });
+    var panel = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 0.725), material);
+    panel.visible = false;
+    panel.position.z = -1.55;
+    panel.renderOrder = 1000;
+    scene.camera.add(panel);
+
+    function drawPanel(chanting) {
+      pen.fillStyle = '#190f10'; pen.fillRect(0, 0, 1024, 512);
+      pen.strokeStyle = '#c49a54'; pen.lineWidth = 4; pen.strokeRect(12, 12, 1000, 488);
+      pen.textAlign = 'center'; pen.fillStyle = '#ffdda0'; pen.font = '46px Georgia';
+      pen.fillText(grab('ritual-title').textContent, 512, 105);
+      pen.font = '32px Georgia';
+      if (chanting) pen.fillText(progress.textContent, 512, 265);
+      else {
+        pen.fillText(copy.children[0].textContent, 512, 180);
+        pen.fillText('Complete the final ritual to banish Mahasona', 512, 239);
+        pen.fillText('and bring back the light.', 512, 282);
+        pen.strokeRect(236, 326, 552, 70);
+        pen.fillText(button.textContent, 512, 372);
+        pen.font = '24px Georgia'; pen.fillText('Press either trigger', 512, 450);
+      }
+      texture.needsUpdate = true;
+    }
+    var xr = scene.renderer.xr;
+    function defeated() { return MS.over && !MS.won && !MS.catching; }
+    function select() {
+      if (MS.ritual === 'ready') MS.banish();
+      else if (defeated()) MS.reset();
+      else if (MS.won && MS.dawnComplete && !MS.exploring) MS.beginExploration();
+    }
+    xr.addEventListener('sessionstart', function () {
+      xr.getSession().addEventListener('select', select);
+    });
+    function refresh() {
+      var open = !!MS.ritual, chanting = MS.ritual === 'chanting';
+      modal.classList.toggle('open', open);
+      modal.inert = !open;
+      if (open) {
+        copy.hidden = chanting;
+        progress.hidden = !chanting;
+        button.disabled = chanting;
+        button.hidden = chanting;
+        drawPanel(chanting);
+        if (!chanting) button.focus();
+      } else if (defeated()) {
+        pen.fillStyle = '#190f10'; pen.fillRect(0, 0, 1024, 512);
+        pen.textAlign = 'center'; pen.fillStyle = '#ffdda0'; pen.font = '46px Georgia';
+        pen.fillText(grab('lose-screen').querySelector('h2').textContent, 512, 160);
+        pen.font = '32px Georgia';
+        pen.fillText(grab('lose-stats').textContent, 512, 260);
+        pen.fillText('Press either trigger to try again', 512, 370);
+        texture.needsUpdate = true;
+      }
+    }
+    ['ms-ritual-ready', 'ms-banish', 'ms-win', 'ms-defeat', 'ms-reset'].forEach(function (event) {
+      window.addEventListener(event, refresh);
+    });
+    return function (dt) {
+      var target = (MS.ritual || defeated()) && xr.isPresenting ? 1 : 0;
+      material.opacity += Math.sign(target - material.opacity) * Math.min(Math.abs(target - material.opacity), dt * 3);
+      panel.visible = material.opacity > 0 && xr.isPresenting;
+    };
+  }
+
   function lockPointer(canvas) {
     if (!canvas || document.pointerLockElement === canvas) return;
     try {
@@ -43,6 +121,36 @@
       this.toastUntil = 0;
       this.lastLowWarning = 0;
 
+      var titleMusic = grab('title-music');
+      var musicToggle = grab('title-music-toggle');
+      var titleMusicMuted = false;
+      titleMusic.volume = 0.45;
+      function syncMusicToggle() {
+        var on = !titleMusicMuted;
+        musicToggle.setAttribute('aria-pressed', on ? 'true' : 'false');
+        musicToggle.textContent = on ? 'Music: On' : 'Music: Off';
+      }
+      function playTitleMusic() {
+        if (MS.started || titleMusicMuted) return;
+        titleMusic.play().then(syncMusicToggle).catch(function () {
+          syncMusicToggle();
+        });
+      }
+      window.addEventListener('pointerdown', playTitleMusic);
+      window.addEventListener('keydown', function (event) {
+        if (event.code !== 'Tab') playTitleMusic();
+      });
+      musicToggle.addEventListener('click', function (event) {
+        event.stopPropagation();
+        titleMusicMuted = !titleMusicMuted;
+        if (titleMusicMuted) {
+          titleMusic.pause();
+          syncMusicToggle();
+        }
+        else playTitleMusic();
+      });
+      syncMusicToggle();
+
       MS.ui = { hud: this.hud, winScreen: this.winScreen, loseScreen: this.loseScreen };
 
       var self = this;
@@ -51,6 +159,10 @@
       var beginButton = grab('begin-btn');
       var difficultyOptions = grab('difficulty-options');
       var scene = this.el.sceneEl;
+      // The scene may still be selecting its active camera during component init.
+      var initRitual = function () { self.updateRitual = setupRitualUI(scene); };
+      if (scene.hasLoaded) initRitual();
+      else scene.addEventListener('loaded', initRitual, { once: true });
       function syncDifficulty() {
         difficultyOptions.querySelectorAll('input[name="difficulty"]').forEach(function (input) {
           input.checked = input.value === MS.difficulty;
@@ -66,6 +178,12 @@
       syncDifficulty();
       function beginNight() {
         if (MS.started || !scene.hasLoaded) return;
+        titleMusic.volume = 0.45;
+        setTimeout(function () {
+          titleMusic.volume = 0;
+          titleMusic.pause();
+        }, 350);
+        syncMusicToggle();
         if (window.MSAudio) window.MSAudio.ensure();
         MS.started = true;
         difficultyOptions.disabled = true;
@@ -78,6 +196,8 @@
         lockPointer(self.canvas);
       }
       beginButton.addEventListener('click', beginNight);
+      grab('mobile-light-btn').addEventListener('click', function () { dispatchGameKey('KeyE'); });
+      grab('mobile-drum-btn').addEventListener('click', function () { dispatchGameKey('KeyF'); });
       window.addEventListener('keydown', function (event) {
         if ((event.code === 'Enter' || event.code === 'NumpadEnter') && !event.repeat && !MS.started &&
             !beginButton.disabled) {
@@ -163,6 +283,7 @@
       if (!MS) return;
       var dt = Math.min(dtMs / 1000, 0.05);
       if (MS.playing) MS.time += dt;
+      if (this.updateRitual) this.updateRitual(dt);
 
       if (window.MSAudio) window.MSAudio.update(dt);
 
@@ -185,6 +306,11 @@
       }
 
       // drum cooldown bar (6 s)
+      if (MS.ritual) {
+        this.promptEl.style.display = 'none';
+        this.toastEl.style.opacity = '0';
+        return;
+      }
       var now = performance.now();
       var remain = Math.max(0, MS.drumReadyAt - now);
       var ready = remain <= 0;

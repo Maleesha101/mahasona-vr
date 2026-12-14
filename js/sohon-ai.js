@@ -29,15 +29,36 @@
       this.dir = new THREE.Vector3();
       this.faceDir = new THREE.Vector3();
       this.resetEncounter();
+      this.fadingMeshes = [];
       var self = this;
       this.onReset = function () {
+        self.fadingMeshes.forEach(function (entry) {
+          entry.copies.forEach(function (material) { material.dispose(); });
+          entry.mesh.material = entry.original;
+        });
+        self.fadingMeshes.length = 0;
         self.el.object3D.position.copy(self.spawn);
         self.el.object3D.rotation.set(0, 0, 0);
         self.el.object3D.scale.set(1, 1, 1);
         self.el.setAttribute('visible', true);
         self.resetEncounter();
       };
-      this.onWin = function () { self.melting = true; self.speed = 0; };
+      this.onWin = function () {
+        self.melting = true;
+        self.speed = 0;
+        self.fade = 1;
+        self.el.object3D.traverse(function (mesh) {
+          if (!mesh.isMesh || !mesh.material) return;
+          var original = mesh.material;
+          var copies = [].concat(original).map(function (material) {
+            var copy = material.clone();
+            copy.transparent = true;
+            return copy;
+          });
+          self.fadingMeshes.push({ mesh: mesh, original: original, copies: copies });
+          mesh.material = Array.isArray(original) ? copies : copies[0];
+        });
+      };
       window.addEventListener('ms-reset', this.onReset);
       window.addEventListener('ms-win', this.onWin);
     },
@@ -116,7 +137,16 @@
         pos.y -= dt * 0.7;
         var s = Math.max(0.05, this.el.object3D.scale.x - dt * 0.3);
         this.el.object3D.scale.setScalar(s);
-        if (pos.y < -3.4) this.el.setAttribute('visible', false);
+        this.fade = Math.max(0, this.fade - dt / 3);
+        this.fadingMeshes.forEach(function (entry) {
+          entry.copies.forEach(function (mat, index) {
+            mat.opacity = (Array.isArray(entry.original) ? entry.original[index] : entry.original).opacity * this.fade;
+          }, this);
+        }, this);
+        if (!this.fade) {
+          this.el.setAttribute('visible', false);
+          this.melting = false;
+        }
         return;
       }
       if (!MS.playing) { this.speed = 0; this.groundSpeed = 0; return; }
@@ -134,6 +164,8 @@
       var stare = Math.max(0, this.fwd.dot(this.dir));
       MS.demonStare = stare;
       var lookedAt = stare > 0.86 && dist < 28;
+      var lampOut = MS.oil <= 0;
+      var pinned = lookedAt && !lampOut;
       var stunned = this.elapsed < this.stunUntil;
       this.unseenFor = lookedAt ? 0 : this.unseenFor + dt;
       if (lookedAt && !this.lookedLast) this.attentionUntil = this.elapsed + 1500;
@@ -141,7 +173,9 @@
 
       // A visible, audible wind-up always precedes a chase burst.
       if (!stunned) {
-        if (dist >= 26) {
+        if (lampOut && (this.phase === 'roam' || this.phase === 'lurk')) {
+          this.setPhase('stalk');
+        } else if (!lampOut && dist >= 26) {
           if (this.phase !== 'roam') this.setPhase('roam');
         } else if (this.phase === 'roam') {
           this.setPhase('lurk', 2200);
@@ -152,9 +186,9 @@
         } else if (this.phase === 'chase' && this.elapsed >= this.phaseUntil) {
           this.setPhase('stalk'); this.nextLurkAt = this.elapsed + 4500;
         } else if (this.phase === 'stalk') {
-          if (this.elapsed >= this.nextRoarAt && this.unseenFor > 0.7 && dist < 20) {
+          if (this.elapsed >= this.nextRoarAt && (lampOut || this.unseenFor > 0.7) && dist < 20) {
             this.setPhase('roar', 1550);
-          } else if (this.elapsed >= this.nextLurkAt && dist > 7) {
+          } else if (!lampOut && this.elapsed >= this.nextLurkAt && dist > 7) {
             this.setPhase('lurk', 2600);
             this.nextLurkAt = this.elapsed + 15000;
           }
@@ -168,11 +202,11 @@
         this.phase === 'stalk' ? this.data.stalkSpeed :
         this.phase === 'roam' ? this.data.roamSpeed : 0;
       speed *= oilFactor * altarFactor * MS.difficultyMultiplier;
-      if (lookedAt) speed *= 0.1;
+      if (pinned) speed *= 0.1;
       if (stunned) speed = 0;
       this.speed = speed;
       this.state = stunned ? 'stunned' :
-        lookedAt && speed > 0 ? 'pinned' : this.phase;
+        pinned && speed > 0 ? 'pinned' : this.phase;
       MS.demonState = this.state;
 
       var previousX = pos.x, previousZ = pos.z;
@@ -208,7 +242,10 @@
         this.headYaw += (headTarget - this.headYaw) * (1 - Math.exp(-dt * headRate));
       }
 
-      if (dist < this.data.catchDistance && !stunned) MS.gameOver();
+      if (dist < this.data.catchDistance && !stunned) {
+        var animation = this.el.components['mahasona-catch'];
+        MS.gameOver(animation && animation.start.bind(animation));
+      }
     }
   });
 })();

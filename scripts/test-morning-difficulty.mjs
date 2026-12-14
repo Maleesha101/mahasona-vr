@@ -143,13 +143,19 @@ try {
       drumKey.readyAt > 0 && drumKey.state === 'stunned' && drumKey.stunned && drumKey.playing && !drumKey.vr && !drumKey.fullscreen, drumKey);
 
     if (level === 'medium') {
-      const transition = await page.evaluate(() => {
+      await page.evaluate(() => {
         const scene = document.querySelector('a-scene'), cam = document.getElementById('playerCam');
         const look = cam.components['look-controls'];
         look.yawObject.rotation.y = .55; look.pitchObject.rotation.x = -.12;
         cam.object3D.rotation.set(-.12, .55, 0);
         MS.time = 42.5; MS.oil = 67.8;
         ['altar-0', 'altar-1', 'altar-2'].forEach(id => document.getElementById(id).components.altar.lightAltar());
+      });
+      await page.click('#banish-btn');
+      await page.waitForFunction(() => MS.won);
+      const transition = await page.evaluate(() => {
+        const scene = document.querySelector('a-scene'), cam = document.getElementById('playerCam');
+        const look = cam.components['look-controls'];
         const premature = MS.beginExploration();
         const ai = document.getElementById('sohon').components['sohon-ai'];
         for (let i = 0; i < 240; i++) { scene.components.dawn.tick(i * 50, 50); ai.tick(i * 50, 50); }
@@ -303,8 +309,10 @@ try {
       await page.keyboard.down('KeyW');
       const defeated = await page.evaluate(() => {
         const rig = document.getElementById('playerRig'), before = rig.object3D.position.clone();
+        const animation = document.getElementById('sohon').components['mahasona-catch'];
         const rejected = !MS.beginExploration();
         for (let i = 0; i < 20; i++) rig.components['player-move'].tick(i * 50, 50);
+        for (let i = 0; i < 40; i++) animation.tick(i * 50, 50);
         return { rejected, over: MS.over, won: MS.won, exploring: MS.exploring, moved: before.distanceTo(rig.object3D.position),
           loseVisible: getComputedStyle(document.getElementById('lose-screen')).display !== 'none' };
       });

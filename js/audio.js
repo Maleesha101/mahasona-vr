@@ -23,6 +23,7 @@
     heartTimer: 0, cricketTimer: 0, birdTimer: 0,
     dawnMode: false,
     morningAmbience: { volume: 0.50 },
+    banishmentMantra: { volume: 1.0, gainBoost: 1.5 },
     ritualDrums: { volume: 0.25 },
     gameOverScream: { volume: 0.70 },
     lampIgnite: { volume: 0.70 },
@@ -153,8 +154,14 @@
       source.stop(ctx.currentTime + 0.12);
     }
 
-    ['ms-reset', 'ms-game-over', 'ms-win'].forEach(function (event) {
+    ['ms-reset', 'ms-game-over', 'ms-win', 'ms-ritual-ready'].forEach(function (event) {
       window.addEventListener(event, fadeOut);
+    });
+    window.addEventListener('ms-banish', function () {
+      if (source) {
+        stopping = true;
+        source.stop(); // Also end a release still in progress after the third lamp.
+      }
     });
 
     return function (playing) {
@@ -246,7 +253,7 @@
       if (MS.playing) {
         start(night, 0.3, 0);
         start(ritual, A.ritualDrums.volume, 1);
-      } else if (!MS.won) {
+      } else if (!MS.won && !MS.ritual) {
         stop(night);
         stop(ritual);
       }
@@ -262,7 +269,7 @@
       }).catch(function (error) { console.warn('Audio unavailable:', path, error); });
     }
 
-    A.startSunriseMusic = function () {
+    function fadeNight(fraction, seconds) {
       var now = ctx.currentTime;
       [night, ritual].forEach(function (track) {
         if (!track.source) return;
@@ -270,9 +277,17 @@
         var level = gain.value;
         gain.cancelScheduledValues(now);
         gain.setValueAtTime(level, now);
-        gain.linearRampToValueAtTime(0, now + crossfadeSeconds);
-        track.source.stop(now + crossfadeSeconds);
+        gain.linearRampToValueAtTime(level * fraction, now + seconds);
+        if (fraction === 0) track.source.stop(now + seconds);
       });
+    }
+    window.addEventListener('ms-ritual-ready', function () { fadeNight(0.25, 1); });
+    window.addEventListener('ms-banish', function () {
+      stop(night);
+      stop(ritual);
+    });
+    A.startSunriseMusic = function () {
+      fadeNight(0, crossfadeSeconds);
       sync();
     };
 
@@ -289,6 +304,57 @@
     preload(morning, 'assets/sounds/morning-ambience.mp3');
   }
 
+  function setupMantra(ctx) {
+    var peak = 0;
+    var recording = loadBuffer(ctx, 'assets/sounds/banishment-mantra.mp3')
+      .then(function (buffer) {
+        for (var channel = 0; channel < buffer.numberOfChannels; channel++) {
+          var samples = buffer.getChannelData(channel);
+          for (var i = 0; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i]));
+        }
+        return buffer;
+      })
+      .catch(function (error) { console.warn('Banishment mantra unavailable:', error); });
+    var run = 0, source;
+    window.addEventListener('ms-reset', function () {
+      run++;
+      if (source) source.stop();
+      source = null;
+    });
+    A.playMantra = async function (complete) {
+      var activation = run;
+      var voice, gain;
+      function finish() {
+        if (voice) voice.disconnect();
+        if (gain) gain.disconnect();
+        if (activation !== run) return;
+        source = null;
+        complete();
+      }
+      try {
+        if (ctx.state !== 'running') await ctx.resume();
+        var buffer = await recording;
+        if (activation !== run) return;
+        if (!buffer || ctx.state !== 'running') { finish(); return; }
+        voice = source = ctx.createBufferSource();
+        gain = ctx.createGain();
+        // Linear gain preserves the chant's dynamics. Leave 1 dB of peak
+        // headroom before the master even if a louder recording is supplied.
+        var settings = A.banishmentMantra;
+        var requestedGain = Math.max(0, settings.volume * settings.gainBoost);
+        gain.gain.value = peak ? Math.min(requestedGain, Math.pow(10, -1 / 20) / peak) : 0;
+        voice.buffer = buffer;
+        voice.connect(gain);
+        gain.connect(A.master);
+        voice.onended = finish;
+        voice.start();
+      } catch (error) {
+        console.warn('Banishment playback unavailable:', error);
+        finish();
+      }
+    };
+  }
+
   A.ensure = function () {
     if (A.ctx) { if (A.ctx.state === 'suspended') A.ctx.resume(); return; }
     var AC = window.AudioContext || window.webkitAudioContext;
@@ -300,6 +366,7 @@
     setupLampIgnition(ctx);
 
     setupMusic(ctx);
+    setupMantra(ctx);
     setupGameOverScream(ctx);
 
     loadBuffer(ctx, 'assets/sounds/ghost-approach.mp3')
