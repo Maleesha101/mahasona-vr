@@ -52,7 +52,12 @@ increase. His wrists turn and his fingers flex at rest and while walking;
 he splays his hands during roars and reaches forward during chases. Hand motion
 uses two skinned meshes, preserving the existing geometry and mesh count.
 
-## Controls (desktop)
+## Controls
+
+On phones and tablets, use the left on-screen joystick to move, drag the
+scene to look around, and tap **Light** or **Drum** for actions.
+
+**Desktop**
 
 | Key | Action |
 |---|---|
