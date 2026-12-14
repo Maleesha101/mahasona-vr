@@ -16,6 +16,7 @@
     playing: false,          // true only during an active run
     over: false,             // win or lose, run finished
     won: false,
+    ritual: null,           // 'ready' at the third altar, 'chanting' until playback ends
     dawnComplete: false,    // sunrise transition has reached full daylight
     exploring: false,       // safe morning movement after the victory panel
     difficulty: 'medium',
@@ -68,7 +69,7 @@
   }
 
   function gameOver() {
-    if (MS.over) return;
+    if (MS.over || MS.ritual) return;
     MS.over = true; MS.playing = false; MS.exploring = false;
     emit('ms-game-over');
     if (MS.ui.loseScreen) show(MS.ui.loseScreen, true);
@@ -76,7 +77,7 @@
   }
 
   function win() {
-    if (MS.over) return;
+    if (MS.over || MS.ritual) return;
     MS.over = true; MS.won = true; MS.playing = false;
     MS.exploring = false; MS.dawnComplete = false;
     emit('ms-win'); // dawn.js animates the sky, then shows the win screen
@@ -84,6 +85,7 @@
   }
 
   function reset() {
+    MS.ritual = null;
     MS.oil = 100;
     MS.altarsLit = 0;
     MS.demonDistance = 999;
@@ -115,9 +117,28 @@
   MS.setDifficulty = setDifficulty;
   MS.beginExploration = beginExploration;
 
+  MS.banish = function () {
+    if (MS.ritual !== 'ready') return;
+    MS.ritual = 'chanting';
+    emit('ms-banish');
+    function complete() {
+      if (MS.ritual !== 'chanting') return;
+      MS.ritual = null;
+      win();
+    }
+    if (window.MSAudio && window.MSAudio.playMantra) window.MSAudio.playMantra(complete);
+    else complete();
+  };
+
   window.addEventListener('ms-altar-lit', function () {
+    if (!MS.playing) return;
     MS.altarsLit += 1;
-    if (MS.altarsLit >= MS.altarsTotal) MS.win();
+    if (MS.altarsLit === MS.altarsTotal) {
+      MS.playing = false;
+      MS.ritual = 'ready';
+      if (document.pointerLockElement) document.exitPointerLock();
+      emit('ms-ritual-ready');
+    }
   });
 
   // R = restart (any time), handled here so every screen shares it.

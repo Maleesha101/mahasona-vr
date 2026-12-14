@@ -72,6 +72,14 @@
   #win-screen, #lose-screen { display:none; }
   #lose-screen h2 { color:#d95f22; }
   #win-screen h2 { color:#ffd98a; }
+  #ritual-screen { visibility:hidden; opacity:0; pointer-events:none;
+    transition:opacity .45s, visibility 0s .45s; background:rgba(5,4,7,.66); }
+  #ritual-screen.open { visibility:visible; opacity:1; pointer-events:auto; transition-delay:0s; }
+  #ritual-screen section { box-sizing:border-box; width:min(90vw,32rem); padding:clamp(20px,5vw,44px);
+    border:3px double #bb955b; background:radial-gradient(ellipse at top,#312016,#100d10 80%);
+    box-shadow:0 12px 70px #070405; color:#f6dfb7; }
+  #ritual-screen h2 { font-size:clamp(22px,5vw,34px); text-shadow:0 0 16px #cc823c; }
+  #ritual-screen button { margin-top:20px; }
   .end-actions { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:18px; }
   .screen .secondary-button { background:#10121a; border-color:#786e58; color:#c9c2b4; }
   #morning-banner { display:none; top:14px; left:50%; transform:translateX(-50%);
@@ -349,10 +357,22 @@
   </section>
 </main>
 
+<div class="screen" id="ritual-screen" role="dialog" aria-modal="true" aria-labelledby="ritual-title" inert>
+  <section>
+    <h2 id="ritual-title">THE FINAL RITUAL</h2>
+    <div id="ritual-copy">
+      <p>All three sacred lamps have been lit.</p>
+      <p>Complete the final ritual to banish Mahasona and bring back the light.</p>
+    </div>
+    <p id="ritual-progress" role="status" hidden>Banishment Ritual in Progress...</p>
+    <button id="banish-btn" type="button">BANISH MAHASONA</button>
+  </section>
+</div>
+
 <div class="screen" id="win-screen">
   <h2>DAWN BREAKS</h2>
   <div class="sinhala">උදෑසන තෙක් — dawn is coming</div>
-  <p>The third lamp catches. Grey light moves through the banyan, the mist thins,
+  <p>The mantra falls silent. Grey light moves through the banyan, the mist thins,
      and Maha Sohona folds back into the dark between the gravestones.</p>
   <p id="win-stats"></p>
   <p>Stay and walk through the cemetery in the morning, or begin another night.</p>
