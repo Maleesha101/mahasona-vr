@@ -3,6 +3,14 @@
 (function () {
   'use strict';
   var T = AFRAME.THREE;
+  function smooth(value) {
+    value = Math.max(0, Math.min(1, value));
+    return value * value * (3 - 2 * value);
+  }
+  function pulse(value, start, peak, end) {
+    return value <= peak ? smooth((value - start) / (peak - start)) :
+      1 - smooth((value - peak) / (end - peak));
+  }
   AFRAME.registerComponent('mahasona-model', {
     schema: { detailDistance: { default: 16 } },
     init: function () {
@@ -14,10 +22,11 @@
       this.model.traverse(function(o){if(o.name==='hair-flow-lines'||o.name==='hand-nails')this.detailMeshes.push(o);}.bind(this));
       this.phase=0;this.breath=0;this.roar=0;this.lodTimer=0;this.stepIndex=-1;this.wasMoving=false;
       this.handClock=0;this.handReach=0;this.handGrip=.16;this.handSpread=.025;
+      this.fatalPoseActive=false;this.fatalProgress=0;this.fatalPhase='none';
       this.cameraPosition=new T.Vector3();this.worldPosition=new T.Vector3();
       this.metrics={triangles:0,drawCalls:0,textures:Object.keys(this.maps).length};
       this.model.traverse(function(o){if(o.isMesh){this.metrics.drawCalls++;this.metrics.triangles+=(o.geometry.index?o.geometry.index.count:o.geometry.getAttribute('position').count)/3;}}.bind(this));
-      this.onReset=function(){this.phase=0;this.breath=0;this.roar=0;this.stepIndex=-1;this.wasMoving=false;this.handClock=0;this.handReach=0;this.handGrip=.16;this.handSpread=.025;this.rig.head.rotation.set(0,0,0);this.pose(0,0,'lurk',0);}.bind(this);
+      this.onReset=function(){this.phase=0;this.breath=0;this.roar=0;this.stepIndex=-1;this.wasMoving=false;this.handClock=0;this.handReach=0;this.handGrip=.16;this.handSpread=.025;this.fatalPoseActive=false;this.fatalProgress=0;this.fatalPhase='none';this.rig.head.rotation.set(0,0,0);this.rig.jaw.rotation.set(0,0,0);this.pose(0,0,'lurk',0);}.bind(this);
       window.addEventListener('ms-reset',this.onReset);
       this.pose(0,0,'lurk',0);
     },
@@ -109,9 +118,15 @@
     tick: function (time, dtMs) {
       if (!this.rig || (window.MS && window.MS.catching)) return;
       var ai = this.el.components['sohon-ai'];
-      var active = window.MS && window.MS.playing;
+      var MS = window.MS;
+      var active = MS && MS.playing;
       var dt = Math.min((dtMs || 0) / 1000, 0.05);
-      this.pose(dt, active && ai ? ai.speed : 0, active && ai ? ai.state : 'lurk', ai ? ai.headYaw : 0);
+      if (MS && (MS.caught || (MS.over && !MS.won && this.fatalPoseActive))) {
+        this.poseFatal(MS.caught ? MS.attackProgress : 1);
+      } else {
+        this.fatalPoseActive = false;
+        this.pose(dt, active && ai ? ai.speed : 0, active && ai ? ai.state : 'lurk', ai ? ai.headYaw : 0);
+      }
       // No pulsing/flashing eyes. Distant detail is hidden, eyes remain visible.
       this.lodTimer -= dt;
       if (this.lodTimer <= 0 && this.el.sceneEl.camera) {

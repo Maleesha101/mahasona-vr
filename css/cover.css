@@ -41,6 +41,10 @@
 #title-screen #begin-btn:focus-visible { outline:3px solid #f2b84b; outline-offset:4px; }
 #title-screen #begin-btn:disabled { cursor:wait; opacity:.65; }
 #title-screen .cover-hint { font-size:18px; color:#a79f90; }
+#title-screen .cover-music-toggle { font:700 17px 'Cormorant Garamond',serif; color:#d9d0bd;
+  padding:10px 14px; background:rgba(7,4,12,.72); border:1px solid #67543f; border-radius:4px; cursor:pointer; }
+#title-screen .cover-music-toggle[aria-pressed="false"] { color:#9e9586; }
+#title-screen .cover-music-toggle:focus-visible { outline:3px solid #f2b84b; outline-offset:3px; }
 #title-screen .cover-foot { margin:6px 0 0; font-size:17px; color:#a79f90; line-height:1.35; }
 @media(max-width:760px) {
   #title-screen .cover-art { object-position:80% center; }
