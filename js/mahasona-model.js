@@ -31,16 +31,22 @@
       this.pose(0,0,'lurk',0);
     },
 
-    animateHands: function (dt, speed, state, step, breathe) {
+    animateHands: function (dt, speed, state, step, breathe, catchGrip) {
       var r=this.rig,moving=speed>.15;
       this.handClock+=dt;
       var reach=state==='chase'?1:state==='roar'?.65:state==='pinned'?.4:0;
       var grip=state==='chase'?.62:state==='pinned'?.4:state==='roar'?.08:state==='stunned'?.04:moving?.25:.16;
       var spread=state==='roar'?.16:state==='chase'?.065:.025;
       var blend=1-Math.exp(-Math.max(0,dt)*7);
-      this.handReach+=(reach-this.handReach)*blend;
-      this.handGrip+=(grip-this.handGrip)*blend;
-      this.handSpread+=(spread-this.handSpread)*blend;
+      if (catchGrip === undefined) {
+        this.handReach+=(reach-this.handReach)*blend;
+        this.handGrip+=(grip-this.handGrip)*blend;
+        this.handSpread+=(spread-this.handSpread)*blend;
+      } else {
+        this.handReach = 1;
+        this.handGrip = 0.08 + catchGrip * 1.1;
+        this.handSpread = 0.18 - catchGrip * 0.15;
+      }
       for(var side=0;side<2;side++) {
         var sign=side===0?-1:1,phase=this.handClock*.9+side*.85;
         var drift=state==='stunned'?0:Math.sin(phase)*.035;
@@ -93,57 +99,24 @@
       this.skirt.rotation.z = moving ? step * 0.025 : 0;
     },
 
-    // A captured player stays in place. The creature reaches, closes its
-    // fingers, draws its hands toward its mouth and makes two visible bites.
-    // Only existing rig joints move; there are no camera or geometry changes.
-    poseFatal: function (progress) {
-      var p = Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : 0;
+    poseCatch: function (reach, grip, jaw) {
       var r = this.rig;
-      var reach = smooth(p / 0.30);
-      var grasp = smooth((p - 0.18) / 0.24);
-      var pull = smooth((p - 0.35) / 0.24);
-      var firstBite = pulse(p, 0.35, 0.48, 0.59);
-      var secondBite = pulse(p, 0.61, 0.72, 0.84);
-      var mouthOpen = Math.max(firstBite, secondBite);
-      var closing = pulse(p, 0.48, 0.59, 0.65) + pulse(p, 0.72, 0.84, 0.90);
-      var swallow = p > 0.84 ? Math.sin(smooth((p - 0.84) / 0.16) * Math.PI) : 0;
-      this.fatalPoseActive = true;
-      this.fatalProgress = p;
-      this.fatalPhase = p < 0.175 ? 'approach' : p < 0.42 ? 'grab' : p < 0.84 ? 'bite' : 'swallow';
-      this.roar = 0; this.stepIndex = -1; this.wasMoving = false;
-      this.handReach = reach; this.handGrip = 0.12 + grasp * 0.78; this.handSpread = 0.10 * (1 - grasp) + 0.025;
-      r.body.position.y = this.baseY - 0.10 * reach - 0.018 * closing;
-      r.chest.rotation.set(0.035 + 0.18 * reach + 0.06 * closing,
-        Math.sin(p * Math.PI * 4) * 0.025 * grasp, 0);
-      r.chest.scale.set(1 + swallow * 0.01, 1 - closing * 0.008, 1 + swallow * 0.025);
-      r.head.rotation.set(-0.05 + 0.24 * reach - 0.10 * mouthOpen + 0.065 * closing,
-        Math.sin(p * Math.PI * 4) * 0.035 * grasp,
-        Math.sin(p * Math.PI * 6) * 0.025 * grasp);
-      r.jaw.rotation.set(0.018 + mouthOpen * 0.79 + swallow * 0.055, 0, 0);
-      var shoulder = -0.10 - reach * 0.65 + pull * 0.45;
-      var elbow = -0.13 - reach * 0.10 - pull * 1.35;
-      r.armL.rotation.set(shoulder, grasp * 0.12, -0.16 - (1 - grasp) * 0.10);
-      r.armR.rotation.set(shoulder, -grasp * 0.12, 0.16 + (1 - grasp) * 0.10);
-      for (var side = 0; side < 2; side++) {
-        var sign = side === 0 ? -1 : 1;
-        r.elbows[side].rotation.x = elbow;
-        r.hands[side].rotation.set(-0.10 - grasp * 0.14, sign * grasp * 0.15, sign * 0.04);
-        for (var finger = 0; finger < 4; finger++) {
-          var curl = this.handGrip + Math.sin(p * Math.PI * 2 + finger * 0.4) * 0.025 * grasp;
-          r.fingers[side][finger].rotation.set(-curl, 0, (finger - 1.5) * this.handSpread);
-          r.fingerTips[side][finger].rotation.set(-curl * 0.72, 0, 0);
-        }
-        r.thumbs[side].rotation.set(-this.handGrip * 0.3,
-          sign * (0.05 + this.handGrip * 0.55), sign * (-0.06 - this.handGrip * 0.2));
-        r.thumbTips[side].rotation.set(-this.handGrip * 0.25, 0, -sign * this.handGrip * 0.25);
-      }
-      r.legL.rotation.x = 0.06 * reach; r.legR.rotation.x = -0.035 * reach;
-      r.knees[0].rotation.x = 0.11 * reach; r.knees[1].rotation.x = 0.09 * reach;
-      this.skirt.rotation.z = 0;
+      r.body.position.y = this.baseY - reach * 0.12;
+      r.chest.rotation.set(0.08 + reach * 0.32, 0, 0);
+      r.head.rotation.set(-reach * 0.21 - jaw * 0.13, 0, 0);
+      r.jaw.rotation.x = 0.02 + jaw * 0.84;
+      r.armL.rotation.set(-1.32 - reach * 0.25, 0, -0.55 + grip * 0.71);
+      r.armR.rotation.set(-1.32 - reach * 0.25, 0, 0.55 - grip * 0.71);
+      r.elbows[0].rotation.x = r.elbows[1].rotation.x = -0.1 - grip * 0.48;
+      r.legL.rotation.x = -0.27;
+      r.legR.rotation.x = 0.18;
+      r.knees[0].rotation.x = 0.30;
+      r.knees[1].rotation.x = 0.07;
+      this.animateHands(0, 0, 'catch', 0, 0, grip);
     },
 
     tick: function (time, dtMs) {
-      if (!this.rig) return;
+      if (!this.rig || (window.MS && window.MS.catching)) return;
       var ai = this.el.components['sohon-ai'];
       var MS = window.MS;
       var active = MS && MS.playing;

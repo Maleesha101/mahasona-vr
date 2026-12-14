@@ -7,8 +7,8 @@ You are an apprentice ritual healer. Before dawn you must light **three
 ritual altars** — while **Maha Sohona**, the great cemetery demon
 (*Maha Sohon Yaka*), stalks the gravestones.
 
-> He is fastest when you are **not** looking at him. Stare to pin him —
-> but you can't light an altar and watch him at the same time.
+> While your lantern is lit, looking directly at Mahasona slows him down.
+> When the lantern goes out, he can come after you even while you watch him.
 
 Built with [A-Frame](https://aframe.io) 1.7.0. No build step or downloaded
 character media: scenery, character meshes and textures are original procedural
@@ -84,9 +84,9 @@ scene to look around, and tap **Light** or **Drum** for actions.
 Use the on-screen **Enter VR** button to enter headset mode. A-Frame's default
 **F** fullscreen shortcut is disabled so it cannot conflict with the drum.
 
-**Lamp oil** drains constantly. Refill by standing at the **ambalama**
-(wayside hut you spawn beside) or by walking over **clay oil pots**.
-Low oil doesn't kill you — but *he* gets bolder when your lamp gutters.
+**Lamp oil** lasts about 83 seconds from full. Refill by standing at the
+**ambalama** (the wayside hut by your spawn) or walking over **clay oil pots**.
+At zero oil, the lantern goes dark. Refilling it restores the light and gaze protection.
 
 ## Project structure
 
@@ -201,11 +201,9 @@ headset browser), then *Enter VR* to look around in-headset.
 - **No frameworks/build step**; plain `<script>` components, one concern
   each, sharing state through a tiny `window.MS` object + DOM CustomEvents
   (`ms-altar-lit`, `ms-win`, `ms-reset`, `ms-toast`, `ms-prompt`).
-- **Oil at zero ≠ death.** The lamp gutters but the run continues; the
-  demon speeds up as oil falls. Death is only by being caught. This keeps
-  the pressure readable and the ambalama/pots meaningful.
-- **Staring freezes him** (within ~28 m, roughly fog visibility) — the
-  core tension: safety vs. progress.
+- **Looking directly at Mahasona** reduces his movement speed to one tenth
+  within about 28 metres while the lantern has oil. When it goes out, he
+  pursues at full speed for his current oil and difficulty modifiers.
 - **The demon passes through gravestones** (he's a spirit) but is clamped
   to the cemetery; the player has simple circle colliders and a world
   radius clamp.

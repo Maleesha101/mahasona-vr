@@ -269,7 +269,7 @@
             roughness: 1, metalness: 0, specularIntensity: 0,
             emissive: source.color.clone().multiply(new T.Color(1, 0.86, 0.65)),
             emissiveMap: source.map,
-            emissiveIntensity: 0.08 + Math.max(0, self.level) * 0.34
+            emissiveIntensity: Math.max(0, self.level) * 0.42
           });
         }
         mesh.material = carried ? self.carriedMaterials[key] : shared.materials[key];
@@ -286,7 +286,7 @@
       this.coreMaterial.color.setRGB(0.08 + level * 0.3, 0.065 + level * 0.2, 0.035 + level * 0.08);
       var self = this;
       Object.keys(this.carriedMaterials).forEach(function (key) {
-        self.carriedMaterials[key].emissiveIntensity = 0.08 + level * 0.34;
+        self.carriedMaterials[key].emissiveIntensity = level * 0.42;
       });
     },
     remove: function () {

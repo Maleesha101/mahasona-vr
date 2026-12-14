@@ -67,6 +67,12 @@
 
     tick: function (time, dtMs) {
       if (!this.mixer) return;
+      // The catch choreography uses the procedural hand, head and jaw rig.
+      var catching = window.MS && window.MS.catching;
+      var fallback = this.el.components['mahasona-model'];
+      this.model.visible = !catching;
+      if (fallback && fallback.model) fallback.model.visible = !!catching;
+      if (catching) return;
       var ai = this.el.components['sohon-ai'];
       var active = window.MS && window.MS.playing;
       var state = ai && active ? ai.state : 'lurk';

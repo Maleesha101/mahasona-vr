@@ -142,15 +142,16 @@ try {
     const lamp = document.getElementById('carried-lamp').components['lamp-oil'];
     const visual = document.getElementById('carried-lantern').components['lantern-model'];
     rig.object3D.position.set(0, 0, 8); scene.object3D.updateMatrixWorld(true);
-    // Inspect visual response outside active play; zero oil is now fatal in a run.
-    const playing = MS.playing; MS.playing = false;
+    const brightness = () => ({
+      pane: visual.glowMaterial.emissiveIntensity,
+      light: document.getElementById('lamp-light').getObject3D('light').intensity
+    });
     MS.oil = 100; lamp.tick(0, 0);
-    const full = { pane: visual.glowMaterial.emissiveIntensity, light: Number(document.getElementById('lamp-light').getAttribute('intensity')) };
+    const full = brightness();
     MS.oil = 0; lamp.tick(0, 0);
-    const empty = { pane: visual.glowMaterial.emissiveIntensity, light: Number(document.getElementById('lamp-light').getAttribute('intensity')) };
+    const empty = brightness();
     lamp.addOil(45); lamp.tick(0, 0);
-    MS.playing = playing;
-    return { full, empty, refilled: { pane: visual.glowMaterial.emissiveIntensity, light: Number(document.getElementById('lamp-light').getAttribute('intensity')) }, oil: MS.oil };
+    return { full, empty, refilled: brightness(), oil: MS.oil };
   });
   check('player panel glow dims with depleted oil and brightens on refill', oil.full.pane > oil.empty.pane * 2 && oil.refilled.pane > oil.empty.pane && oil.refilled.pane < oil.full.pane && oil.oil === 45, oil);
   check('existing player light still follows oil without adding another light', oil.full.light > oil.empty.light * 2 && oil.refilled.light > oil.empty.light && oil.refilled.light < oil.full.light, oil);

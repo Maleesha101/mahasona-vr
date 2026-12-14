@@ -309,13 +309,10 @@ try {
       await page.keyboard.down('KeyW');
       const defeated = await page.evaluate(() => {
         const rig = document.getElementById('playerRig'), before = rig.object3D.position.clone();
+        const animation = document.getElementById('sohon').components['mahasona-catch'];
         const rejected = !MS.beginExploration();
-        const demon = document.getElementById('sohon');
-        for (let i = 0; i < 80; i++) {
-          rig.components['player-move'].tick(i * 50, 50);
-          demon.components['fatal-encounter'].tick(i * 50, 50);
-          demon.components['mahasona-model'].tick(i * 50, 50);
-        }
+        for (let i = 0; i < 20; i++) rig.components['player-move'].tick(i * 50, 50);
+        for (let i = 0; i < 40; i++) animation.tick(i * 50, 50);
         return { rejected, over: MS.over, won: MS.won, exploring: MS.exploring, moved: before.distanceTo(rig.object3D.position),
           loseVisible: getComputedStyle(document.getElementById('lose-screen')).display !== 'none' };
       });

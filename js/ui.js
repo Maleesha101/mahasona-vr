@@ -20,8 +20,7 @@
     var copy = grab('ritual-copy'), progress = grab('ritual-progress');
     button.addEventListener('click', MS.banish);
 
-    // Immersive WebXR has no ordinary DOM overlay. Draw the same prompt in
-    // the camera's view and bind its single action to either controller.
+    // Draw the prompts in the headset and bind actions to either controller.
     var canvas = document.createElement('canvas');
     canvas.width = 1024; canvas.height = 512;
     var pen = canvas.getContext('2d');
@@ -54,8 +53,10 @@
       texture.needsUpdate = true;
     }
     var xr = scene.renderer.xr;
+    function defeated() { return MS.over && !MS.won && !MS.catching; }
     function select() {
       if (MS.ritual === 'ready') MS.banish();
+      else if (defeated()) MS.reset();
       else if (MS.won && MS.dawnComplete && !MS.exploring) MS.beginExploration();
     }
     xr.addEventListener('sessionstart', function () {
@@ -72,13 +73,21 @@
         button.hidden = chanting;
         drawPanel(chanting);
         if (!chanting) button.focus();
+      } else if (defeated()) {
+        pen.fillStyle = '#190f10'; pen.fillRect(0, 0, 1024, 512);
+        pen.textAlign = 'center'; pen.fillStyle = '#ffdda0'; pen.font = '46px Georgia';
+        pen.fillText(grab('lose-screen').querySelector('h2').textContent, 512, 160);
+        pen.font = '32px Georgia';
+        pen.fillText(grab('lose-stats').textContent, 512, 260);
+        pen.fillText('Press either trigger to try again', 512, 370);
+        texture.needsUpdate = true;
       }
     }
-    ['ms-ritual-ready', 'ms-banish', 'ms-win', 'ms-reset'].forEach(function (event) {
+    ['ms-ritual-ready', 'ms-banish', 'ms-win', 'ms-defeat', 'ms-reset'].forEach(function (event) {
       window.addEventListener(event, refresh);
     });
     return function (dt) {
-      var target = MS.ritual && xr.isPresenting ? 1 : 0;
+      var target = (MS.ritual || defeated()) && xr.isPresenting ? 1 : 0;
       material.opacity += Math.sign(target - material.opacity) * Math.min(Math.abs(target - material.opacity), dt * 3);
       panel.visible = material.opacity > 0 && xr.isPresenting;
     };

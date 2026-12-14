@@ -193,18 +193,31 @@ try {
   });
   check('hand updates do not force camera movement or change the grip', JSON.stringify(comfort.before) === JSON.stringify(comfort.after) && comfort.hand.contact < .025, comfort);
 
-  const defeat = await page.evaluate(() => {
+  const caughtCamera = await page.evaluate(() => {
     const scene = document.querySelector('a-scene'), rig = document.getElementById('playerRig');
     const demon = document.getElementById('sohon'), ai = demon.components['sohon-ai'];
+    const animation = demon.components['mahasona-catch'];
+    const { cameraPosition, cameraRotation } = window.__handState();
     demon.object3D.position.copy(rig.object3D.position); demon.object3D.position.x += .8;
     ai.stunUntil = 0; scene.object3D.updateMatrixWorld(true); ai.tick(0, 50);
-    return { over: MS.over, won: MS.won, playing: MS.playing, hand: window.__handState() };
+    for (let i = 0; i < 40; i++) animation.tick(i * 50, 50);
+    return { cameraPosition, cameraRotation };
   });
-  check('being caught preserves a single attached hand behind the defeat screen', defeat.over && !defeat.won && !defeat.playing && defeat.hand.sameModel && defeat.hand.count === 1, defeat);
+  await page.waitForSelector('#lose-screen', { visible: true });
+  const defeat = await page.evaluate(() =>
+    ({ over: MS.over, won: MS.won, playing: MS.playing, hand: window.__handState() }));
+  check('the completed catch preserves the camera pose and a single hand gripping the lantern',
+    defeat.over && !defeat.won && !defeat.playing && defeat.hand.sameModel && defeat.hand.count === 1 &&
+    defeat.hand.contact < .025 && JSON.stringify(caughtCamera.cameraPosition) === JSON.stringify(defeat.hand.cameraPosition) &&
+    JSON.stringify(caughtCamera.cameraRotation) === JSON.stringify(defeat.hand.cameraRotation), defeat);
   await page.keyboard.press('KeyR');
+  await page.evaluate(() => {
+    ['altar-0', 'altar-1', 'altar-2'].forEach(id => document.getElementById(id).components.altar.lightAltar());
+  });
+  await page.click('#banish-btn');
+  await page.waitForFunction(() => MS.won);
   const dawn = await page.evaluate(() => {
     const scene = document.querySelector('a-scene'), ai = document.getElementById('sohon').components['sohon-ai'];
-    ['altar-0', 'altar-1', 'altar-2'].forEach(id => document.getElementById(id).components.altar.lightAltar());
     for (let i = 0; i < 240; i++) { scene.components.dawn.tick(i * 50, 50); ai.tick(i * 50, 50); }
     return { won: MS.won, complete: MS.dawnComplete, hand: window.__handState() };
   });
