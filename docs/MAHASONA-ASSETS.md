@@ -23,10 +23,14 @@ not a claim of one definitive traditional form.
   An encounter alternates stalking and motionless lurking. A 1.55-second roar
   warning precedes a four-second chase. Looking at him still slows him; the drum
   retains its knockback and 2.6-second stun. Low oil and lit altars still affect
-  speed. Dawn and reset retain their original behavior.
+  speed. Dawn defeats him; the completion panel offers safe morning exploration
+  without restarting his AI. Reset restores the night and his starting state.
 - Walking defaults are **1.35 m/s stalking** and **0.93 m/s roaming**, 1.5 times
   their original speeds. Chase speed remains **3.55 m/s**. Oil, altar and gaze
   multipliers still apply; footstep cadence follows actual movement speed.
+  The opening screen selects Easy (0.75), Medium (1.0, default) or Hard (1.35)
+  as an additional speed multiplier for roaming, stalking and chasing. The
+  selected preset remains fixed during the run and survives a restart.
 - Each hand uses a 12-bone skin on the existing forearm/palm/finger geometry.
   Wrists turn, fingers flex with slightly different phases, thumbs curl,
   roaring opens/splays the hands and chasing reaches forward. State changes

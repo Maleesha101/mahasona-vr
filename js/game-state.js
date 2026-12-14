@@ -7,6 +7,7 @@
  *   ms-game-over                    demon caught the player
  *   ms-win                          all altars lit -> dawn
  *   ms-reset                        full state reset (restart)
+ *   ms-explore                      continue walking after dawn
  */
 (function () {
   'use strict';
@@ -15,6 +16,10 @@
     playing: false,          // true only during an active run
     over: false,             // win or lose, run finished
     won: false,
+    dawnComplete: false,    // sunrise transition has reached full daylight
+    exploring: false,       // safe morning movement after the victory panel
+    difficulty: 'medium',
+    difficultyMultiplier: 1,
     oil: 100,                // 0..100 player lamp oil
     altarsLit: 0,
     altarsTotal: 3,
@@ -26,6 +31,7 @@
   };
 
   var MS = window.MS;
+  var DIFFICULTIES = Object.freeze({ easy: 0.75, medium: 1, hard: 1.35 });
 
   function emit(name, detail) {
     window.dispatchEvent(new CustomEvent(name, { detail: detail || {} }));
@@ -41,12 +47,29 @@
 
   function setPlaying(on) {
     MS.playing = on;
-    if (on) { MS.over = false; MS.won = false; }
+    if (on) { MS.over = false; MS.won = false; MS.dawnComplete = false; MS.exploring = false; }
+  }
+
+  function setDifficulty(value) {
+    if (MS.started || MS.playing || MS.exploring || typeof value !== 'string' ||
+        !Object.prototype.hasOwnProperty.call(DIFFICULTIES, value)) return false;
+    MS.difficulty = value;
+    MS.difficultyMultiplier = DIFFICULTIES[value];
+    emit('ms-difficulty-change', { difficulty: value });
+    return true;
+  }
+
+  function beginExploration() {
+    if (!MS.won || !MS.over || !MS.dawnComplete) return false;
+    MS.exploring = true;
+    if (MS.ui.winScreen) show(MS.ui.winScreen, false);
+    emit('ms-explore');
+    return true;
   }
 
   function gameOver() {
     if (MS.over) return;
-    MS.over = true; MS.playing = false;
+    MS.over = true; MS.playing = false; MS.exploring = false;
     emit('ms-game-over');
     if (MS.ui.loseScreen) show(MS.ui.loseScreen, true);
     if (document.pointerLockElement) document.exitPointerLock();
@@ -55,6 +78,7 @@
   function win() {
     if (MS.over) return;
     MS.over = true; MS.won = true; MS.playing = false;
+    MS.exploring = false; MS.dawnComplete = false;
     emit('ms-win'); // dawn.js animates the sky, then shows the win screen
     if (document.pointerLockElement) document.exitPointerLock();
   }
@@ -68,6 +92,7 @@
     MS.drumReadyAt = 0;
     MS.time = 0;
     MS.over = false; MS.won = false;
+    MS.exploring = false; MS.dawnComplete = false;
     emit('ms-reset');
     if (MS.ui.loseScreen) show(MS.ui.loseScreen, false);
     if (MS.ui.winScreen) show(MS.ui.winScreen, false);
@@ -75,13 +100,20 @@
     MS.playing = true;
     // Re-lock pointer so the player lands back in the run immediately.
     var canvas = document.querySelector('canvas');
-    if (canvas && canvas.requestPointerLock) canvas.requestPointerLock();
+    if (canvas && canvas.requestPointerLock) {
+      try {
+        var lock = canvas.requestPointerLock();
+        if (lock && lock.catch) lock.catch(function () { /* Click canvas to retry. */ });
+      } catch (e) { /* Drag look remains available without pointer lock. */ }
+    }
   }
 
   MS.setPlaying = setPlaying;
   MS.gameOver = gameOver;
   MS.win = win;
   MS.reset = reset;
+  MS.setDifficulty = setDifficulty;
+  MS.beginExploration = beginExploration;
 
   window.addEventListener('ms-altar-lit', function () {
     MS.altarsLit += 1;

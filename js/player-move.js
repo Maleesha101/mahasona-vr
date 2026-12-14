@@ -3,7 +3,7 @@
  *
  * Rig structure (VR-ready, standard A-Frame pattern):
  *   #playerRig  (position driven here on desktop; headset pose stays on camera)
- *     #shakeRig (fear-effects adds tiny rotation jitter)
+ *     #shakeRig (proximity atmosphere; no forced camera movement)
  *       a-camera (look-controls; in VR the headset drives it)
  *
  * Movement is yaw-relative to the camera. Simple circle colliders
@@ -34,10 +34,13 @@
       var self = this;
       this.onKeyDown = function (e) { self.keys[e.code] = true; };
       this.onKeyUp = function (e) { self.keys[e.code] = false; };
+      this.onBlur = function () { self.keys = {}; };
       window.addEventListener('keydown', this.onKeyDown);
       window.addEventListener('keyup', this.onKeyUp);
+      window.addEventListener('blur', this.onBlur);
 
       this.onReset = function () {
+        self.keys = {};
         self.el.setAttribute('position', '0 0 13');
         self.el.setAttribute('rotation', '0 0 0'); // camera looks -Z, toward the banyan
         // reset look-controls too, or you'd restart facing a wall.
@@ -66,12 +69,13 @@
     remove: function () {
       window.removeEventListener('keydown', this.onKeyDown);
       window.removeEventListener('keyup', this.onKeyUp);
+      window.removeEventListener('blur', this.onBlur);
       window.removeEventListener('ms-reset', this.onReset);
     },
 
     tick: function (time, dtMs) {
       var MS = window.MS;
-      if (!MS || !MS.playing) return;
+      if (!MS || !(MS.playing || MS.exploring)) return;
       var dt = Math.min(dtMs / 1000, 0.05);
       if (!this.cam) return;
       if (!UP) UP = new AFRAME.THREE.Vector3(0, 1, 0);

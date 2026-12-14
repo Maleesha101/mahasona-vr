@@ -72,6 +72,13 @@
   #win-screen, #lose-screen { display:none; }
   #lose-screen h2 { color:#d95f22; }
   #win-screen h2 { color:#ffd98a; }
+  .end-actions { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:18px; }
+  .screen .secondary-button { background:#10121a; border-color:#786e58; color:#c9c2b4; }
+  #morning-banner { display:none; top:14px; left:50%; transform:translateX(-50%);
+    width:max-content; max-width:calc(100vw - 28px); box-sizing:border-box;
+    align-items:center; justify-content:center; gap:12px; flex-wrap:wrap; pointer-events:auto; }
+  #morning-banner button { font:inherit; color:#f2d9a0; background:#241a0d; border:1px solid #c9a84c;
+    border-radius:4px; padding:6px 10px; cursor:pointer; }
 
 </style>
 <link rel="stylesheet" href="css/cover.css">
@@ -84,6 +91,7 @@
   background="color: #0b1220"
   renderer="antialias: true; colorManagement: true; toneMapping: ACESFilmic; exposure: 1.0; maxCanvasWidth: 1920; maxCanvasHeight: 1440; foveationLevel: 1"
   shadow="type: pcfsoft"
+  keyboard-shortcuts="enterVR: false"
   vr-mode-ui="enabled: true">
 
   <!-- moonlight -->
@@ -292,6 +300,10 @@
   </div>
   <div id="prompt"></div>
   <div id="toast"></div>
+  <div class="hud-box" id="morning-banner" role="status">
+    <span>Morning — explore the cemetery</span>
+    <button id="morning-restart-btn" type="button">New night (R)</button>
+  </div>
 </div>
 
 <main class="screen cover-screen" id="title-screen" aria-labelledby="cover-title">
@@ -301,6 +313,23 @@
     <h1 id="cover-title" lang="si">සොහොන</h1>
     <p class="cover-en">Sohona</p>
     <p class="cover-sub">The great cemetery demon walks tonight. Light three lamps before dawn, and do not look away.</p>
+    <fieldset id="difficulty-options">
+      <legend>Difficulty</legend>
+      <div class="difficulty-choices">
+        <label class="difficulty-option" for="difficulty-easy">
+          <input id="difficulty-easy" type="radio" name="difficulty" value="easy">
+          <span>Easy<small>Slower Mahasona</small></span>
+        </label>
+        <label class="difficulty-option" for="difficulty-medium">
+          <input id="difficulty-medium" type="radio" name="difficulty" value="medium" checked>
+          <span>Medium<small>Standard pace</small></span>
+        </label>
+        <label class="difficulty-option" for="difficulty-hard">
+          <input id="difficulty-hard" type="radio" name="difficulty" value="hard">
+          <span>Hard<small>Faster Mahasona</small></span>
+        </label>
+      </div>
+    </fieldset>
     <dl class="cover-keys" aria-label="Controls">
       <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Walk</dd>
       <dt><kbd>Mouse</kbd></dt><dd>Look around</dd>
@@ -322,7 +351,11 @@
   <p>The third lamp catches. Grey light moves through the banyan, the mist thins,
      and Maha Sohona folds back into the dark between the gravestones.</p>
   <p id="win-stats"></p>
-  <button id="win-restart-btn" type="button">Play again (R)</button>
+  <p>Stay and walk through the cemetery in the morning, or begin another night.</p>
+  <div class="end-actions">
+    <button id="explore-btn" type="button">Explore the morning</button>
+    <button id="win-restart-btn" class="secondary-button" type="button">Play again (R)</button>
+  </div>
 </div>
 
 <div class="screen" id="lose-screen">
