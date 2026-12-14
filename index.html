@@ -185,6 +185,10 @@
     <a-cone position="1.8 2.5 -1.95" rotation="180 0 0" material="color:#2e5b26; roughness:1" geometry="primitive: cone; radiusBottom: 0.13; radiusTop: 0.01; height: 0.55; radialSegments: 5"></a-cone>
   </a-entity>
 
+  <!-- traditional drummer (geta bera) keeping the ambalama; procedural model, drummer-model.js -->
+  <a-entity id="ambalama-drummer" position="2.05 0.4 15.35" rotation="0 180 0"
+            data-collider="2.05,15.35,0.55" ambalama-drummer></a-entity>
+
   <!-- ============ ALTARS x3 (altar.js lights them) ============ -->
   <!-- SWAP POINT: replace each altar's primitive parts with a GLB priest
        lamp-stand + tray model later; keep the `altar` component + index. -->
@@ -379,6 +383,7 @@
 <script src="js/mahasona-body.js"></script>
 <script src="js/mahasona-model.js"></script>
 <script src="js/mahasona-gltf.js"></script>
+<script src="js/drummer-model.js"></script>
 <script src="js/sohon-ai.js"></script>
 <script src="js/drum.js"></script>
 <script src="js/fear-effects.js"></script>

@@ -143,6 +143,57 @@ try {
   check('sculpted character has finite normals and unclipped surfaces', model.finite && model.invalidNormals === 0 && model.clippedBoundaries === 0);
   check('reference horns, volumetric face, grin, eyes and hair are modeled in 3D', Object.values(model.features).every(Boolean), JSON.stringify(model.features));
 
+  const drummer = await page.evaluate(() => {
+    const c = document.getElementById('ambalama-drummer')?.components['ambalama-drummer'];
+    if (!c?.model) return {};
+    const box = new AFRAME.THREE.Box3().setFromObject(c.model);
+    const parts = ['white-dhoti', 'bare-torso', 'collar-necklace', 'turban-wrap', 'geta-bera-drum', 'drum-head-left', 'drum-head-right', 'drum-strap'];
+    let triangles = 0, finite = true;
+    c.model.traverse(o => {
+      if (!o.isMesh) return;
+      triangles += (o.geometry.index?.count || o.geometry.attributes.position?.count || 0) / 3;
+      for (const value of o.geometry.getAttribute('position').array) if (!Number.isFinite(value)) finite = false;
+    });
+    c.tick(2000, 16);
+    const t0 = c.rig.elbows.map(e => e.rotation.x);
+    c.tick(2350, 16);
+    const t1 = c.rig.elbows.map(e => e.rotation.x);
+    const pos = document.getElementById('ambalama-drummer').object3D.position;
+    return {
+      height: box.max.y - box.min.y, triangles, finite,
+      partsOk: parts.every(n => !!c.model.getObjectByName(n)),
+      drumWidth: new AFRAME.THREE.Box3().setFromObject(c.model.getObjectByName('geta-bera-drum')).getSize(new AFRAME.THREE.Vector3()).x,
+      animated: Math.max(...t0.map((v, i) => Math.abs(v - t1[i]))) > 0.02,
+      grounded: Math.abs(box.min.y - 0.4) < 0.05,
+      atAmbalama: Math.abs(pos.x - 2.05) < 0.01 && Math.abs(pos.z - 15.35) < 0.01
+    };
+  });
+  check('ambalama drummer is a grounded human-scale model with drum, turban and dhoti',
+    drummer.partsOk && drummer.finite && drummer.grounded && drummer.atAmbalama &&
+    drummer.height > 1.6 && drummer.height < 2.0 && drummer.drumWidth > 0.8 && drummer.drumWidth < 1.3 &&
+    drummer.triangles > 500 && drummer.triangles < 20000, JSON.stringify(drummer));
+  check('ambalama drummer taps the drum (elbows animate)', drummer.animated === true, JSON.stringify(drummer));
+  // Pause before posing the camera directly: look-controls would
+  // otherwise overwrite the yaw on the next RAF tick (same trick as the
+  // demon portrait below).
+  await page.evaluate(() => {
+    const scene = document.querySelector('a-scene');
+    scene.pause();
+    document.getElementById('playerRig').setAttribute('position', '2.05 0 12.6');
+    document.getElementById('playerCam').object3D.rotation.set(0, Math.PI, 0);
+  });
+  await shot('ambalama-drummer');
+  await page.evaluate(() => {
+    const scene = document.querySelector('a-scene');
+    document.getElementById('playerRig').setAttribute('position', '0 0 13');
+    const cam = document.getElementById('playerCam');
+    cam.object3D.rotation.set(0, 0, 0);
+    const look = cam.components['look-controls'];
+    look.yawObject.rotation.y = 0;
+    look.pitchObject.rotation.x = 0;
+    scene.play();
+  });
+
   const glow = await page.evaluate(() => ({
     altar: document.getElementById('altar-1').components['altar-glow'].sprite?.visible,
     beam: document.getElementById('altar-1').components['altar-glow'].beam?.visible,
