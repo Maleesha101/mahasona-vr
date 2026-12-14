@@ -78,7 +78,10 @@
         this.apply(1);
         this.active = false;
         var MS = window.MS;
-        if (MS && MS.ui.winScreen) MS.ui.winScreen.style.display = 'flex';
+        if (MS && MS.won) {
+          MS.dawnComplete = true;
+          if (MS.ui.winScreen) MS.ui.winScreen.style.display = 'flex';
+        }
         return;
       }
       // ease: slow warm-up, then brightening

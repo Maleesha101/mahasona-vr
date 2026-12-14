@@ -167,7 +167,7 @@
       var speed = this.phase === 'chase' ? this.data.chaseSpeed :
         this.phase === 'stalk' ? this.data.stalkSpeed :
         this.phase === 'roam' ? this.data.roamSpeed : 0;
-      speed *= oilFactor * altarFactor;
+      speed *= oilFactor * altarFactor * MS.difficultyMultiplier;
       if (lookedAt) speed *= 0.1;
       if (stunned) speed = 0;
       this.speed = speed;

@@ -32,8 +32,20 @@ python -m http.server 8000 --bind 127.0.0.1
 # then open http://localhost:8000
 ```
 
-Click **Begin the night**, click once more if the mouse doesn't look around
+Choose **Easy**, **Medium** or **Hard** on the opening screen, then click
+**Begin the night**. Click once more if the mouse doesn't look around
 (pointer lock), and play with sound on.
+
+Difficulty changes Mahasona's roaming, stalking and chasing speeds: Easy uses
+75% of the standard pace, Medium uses 100% (the default), and Hard uses 135%.
+Oil, altar, gaze and drum effects still apply. The choice stays fixed during a
+night and is retained when restarting; reload to choose a different preset.
+
+After lighting all three altars, let the sunrise finish and choose **Explore
+the morning**. Walk and look around the cemetery with the same controls and
+collision boundaries. Your completion time, oil and lit altars stay fixed,
+Mahasona stays defeated, and the morning ambience continues. Press **R** or
+release the mouse with **Esc** and click **New night** to restart.
 
 Mahasona walks at 1.35 m/s while stalking and 0.93 m/s while roaming, a 1.5×
 increase. His wrists turn and his fingers flex at rest and while walking;
@@ -49,6 +61,9 @@ uses two skinned meshes, preserving the existing geometry and mesh count.
 | `E` | Light altar (stand close, look at it) |
 | `F` | Beat the drum — shoves the demon back + stuns him (6 s cooldown) |
 | `R` | Restart the night (full reset) |
+
+Use the on-screen **Enter VR** button to enter headset mode. A-Frame's default
+**F** fullscreen shortcut is disabled so it cannot conflict with the drum.
 
 **Lamp oil** drains constantly. Refill by standing at the **ambalama**
 (wayside hut you spawn beside) or by walking over **clay oil pots**.
@@ -92,6 +107,7 @@ scripts/
   test-game.mjs   Chrome/Edge smoke test (script/asset errors = fail)
   test-cover.mjs  desktop/mobile cover, local fonts and button/Enter start
   test-hand-motion.mjs walking speed, hand skinning, state poses and reset
+  test-morning-difficulty.mjs difficulty speeds, dawn exploration and restart
   preview-character.mjs neutral studio turntable and cemetery previews
 docs/
   MAHASONA-ASSETS.md character implementation, budgets, external asset guide
@@ -110,6 +126,7 @@ npm ci --prefix scripts                # pinned tooling; system Chrome/Edge
 node scripts/test-game.mjs             # gameplay checks + screenshots
 npm --prefix scripts run test:cover    # opening screen and real game start
 npm --prefix scripts run test:hands    # actual movement and deformed hand vertices
+npm --prefix scripts run test:morning  # difficulty, morning movement and restart
 npm --prefix scripts run preview:character # front/side/back/studio captures
 ```
 
@@ -184,7 +201,9 @@ headset browser), then *Enter VR* to look around in-headset.
   camera yaw/pitch) driven by the `ms-reset` event — no page reload.
 - **Dawn takes ~9 seconds**: fog thins and warms, the sky turns amber,
   the moonlight becomes sunrise, he sinks away, birds start. Win screen
-  appears at the end; `R` skips none of it but resets instantly.
+  appears at the end with an **Explore the morning** action. Exploration
+  enables movement without restarting combat, oil drain or the run timer.
+  `R` resets instantly from either the transition or morning exploration.
 - **Seeded scenery RNG** so gravestone/path layout is identical every run
   (balance + easier model swapping later).
 - Performance: primitives + one shadow-casting light (moon); the carried
@@ -229,5 +248,5 @@ headset browser), then *Enter VR* to look around in-headset.
    controller ray for `E`/`F`, lamp attached to a controller instead of
    gaze, haptics pulse on drum beats and when he is close.
 5. **Polish:** gravestone epitaph decals, fireflies, rain option,
-   difficulty select (oil drain / demon speed), a second demon phase
+   a second demon phase
    after the second altar, save-best-time in `localStorage`.

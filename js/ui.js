@@ -37,6 +37,7 @@
       this.titleScreen = grab('title-screen');
       this.winScreen = grab('win-screen');
       this.loseScreen = grab('lose-screen');
+      this.morningBanner = grab('morning-banner');
       this.canvas = document.querySelector('canvas');
       this.promptUntil = 0;
       this.toastUntil = 0;
@@ -48,11 +49,26 @@
 
       // --- begin ---
       var beginButton = grab('begin-btn');
+      var difficultyOptions = grab('difficulty-options');
       var scene = this.el.sceneEl;
+      function syncDifficulty() {
+        difficultyOptions.querySelectorAll('input[name="difficulty"]').forEach(function (input) {
+          input.checked = input.value === MS.difficulty;
+        });
+      }
+      difficultyOptions.addEventListener('change', function (event) {
+        if (event.target.name === 'difficulty') {
+          MS.setDifficulty(event.target.value);
+          syncDifficulty();
+        }
+      });
+      window.addEventListener('ms-difficulty-change', syncDifficulty);
+      syncDifficulty();
       function beginNight() {
         if (MS.started || !scene.hasLoaded) return;
         if (window.MSAudio) window.MSAudio.ensure();
         MS.started = true;
+        difficultyOptions.disabled = true;
         beginButton.disabled = true;
         self.titleScreen.classList.add('cover-leaving');
         self.titleScreen.setAttribute('aria-hidden', 'true');
@@ -83,11 +99,25 @@
       [grab('win-restart-btn'), grab('lose-restart-btn')].forEach(function (btn) {
         btn.addEventListener('click', function () { self.doReset(); });
       });
+      grab('morning-restart-btn').addEventListener('click', function () { self.doReset(); });
+      grab('explore-btn').addEventListener('click', function () {
+        if (MS.beginExploration()) lockPointer(self.canvas);
+      });
+
+      function syncExplorationUI() {
+        self.morningBanner.style.display = MS.exploring ? 'flex' : 'none';
+        ['oil-box', 'altar-box', 'drum-box'].forEach(function (id) {
+          grab(id).style.display = MS.exploring ? 'none' : '';
+        });
+        if (MS.exploring) { self.promptEl.style.display = 'none'; self.toastEl.style.opacity = '0'; }
+      }
+      window.addEventListener('ms-explore', syncExplorationUI);
+      syncExplorationUI();
 
       // click canvas to re-lock pointer after Esc
       if (this.canvas) {
         this.canvas.addEventListener('click', function () {
-          if (MS.playing) lockPointer(self.canvas);
+          if (MS.playing || MS.exploring) lockPointer(self.canvas);
         });
       }
 
@@ -118,6 +148,8 @@
         self.hud.style.display = 'block';
         self.promptEl.style.display = 'none';
         self.toastEl.style.opacity = '0';
+        self.lastLowWarning = 0;
+        syncExplorationUI();
         if (window.MSAudio) window.MSAudio.dawnMode = false;
       });
     },
