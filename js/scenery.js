@@ -238,6 +238,7 @@
       /* ---- bare twisted trees: leafless silhouettes (reference) ---- */
       function bareTree(x, z, s) {
         var t = el('a-entity', {
+          class: 'cemetery-tree',
           position: x + ' 0 ' + z, scale: s + ' ' + s + ' ' + s,
           rotation: '0 ' + (rand() * 360) + ' 0'
         }, root);

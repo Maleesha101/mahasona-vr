@@ -47,6 +47,14 @@ collision boundaries. Your completion time, oil and lit altars stay fixed,
 Mahasona stays defeated, and the morning ambience continues. Press **R** or
 release the mouse with **Esc** and click **New night** to restart.
 
+The carried lantern, Ambalama bench lantern and three altar lanterns use an
+original 3D design inspired by the supplied kumiko reference: hexagonal frames,
+patterned amber panels, stepped bases, flared roofs and hanging rings. The
+carried lantern dims with oil; altar panels illuminate only after lighting them.
+During sunrise, green foliage appears on the cemetery trees and the banyan
+canopy becomes greener. Morning exploration keeps those leaves; restarting
+restores the dark banyan and leafless tree silhouettes.
+
 Mahasona walks at 1.35 m/s while stalking and 0.93 m/s while roaming, a 1.5×
 increase. His wrists turn and his fingers flex at rest and while walking;
 he splays his hands during roars and reaches forward during chases. Hand motion
@@ -90,8 +98,9 @@ js/
                   cloth) applied via .tex-* classes, moon glow, star field
   indicators.js   far-visible pulsing glow + guide beam over unlit altars
                   and a sparkle over oil pots (fog-exempt sprites)
-  lamp-oil.js     carried lamp: oil drain/refill, flicker; oil-pot pickup
-  altar.js        look + E interaction, flame/light, ms-altar-lit event
+  lantern-model.js shared original 3D lantern, patterned panels and oil/altar glow
+  lamp-oil.js     carried lantern: oil drain/refill, glow; oil-pot pickup
+  altar.js        look + E interaction, lantern/light, ms-altar-lit event
   character-geometry.js original implicit surfaces, smooth lofts and curved tubes
   mahasona-face.js horned face, modeled grin, eyes, hair and goatee
   mahasona-body.js red muscular body, grasping hands, legs and waist wrap
@@ -101,13 +110,15 @@ js/
   drum.js         F key, cooldown, pushback+stun via sohon-ai.applyDrum()
   fear-effects.js gentle fog + steady desktop vignette; no camera movement
   audio.js        main-branch music, ambience and spatial sound effects
-  dawn.js         win transition: sky/fog/light lerp to sunrise (~9 s)
+  daylight-foliage.js instanced tree crowns and banyan greenery during sunrise
+  dawn.js         win transition: sky/fog/light/foliage lerp to sunrise (~9 s)
   ui.js           HUD bars/dots, screens, buttons, toasts, prompt, timer
 scripts/
   test-game.mjs   Chrome/Edge smoke test (script/asset errors = fail)
   test-cover.mjs  desktop/mobile cover, local fonts and button/Enter start
   test-hand-motion.mjs walking speed, hand skinning, state poses and reset
   test-morning-difficulty.mjs difficulty speeds, dawn exploration and restart
+  test-lantern-foliage.mjs lantern geometry/glow and morning greenery/reset
   preview-character.mjs neutral studio turntable and cemetery previews
 docs/
   MAHASONA-ASSETS.md character implementation, budgets, external asset guide
@@ -127,6 +138,7 @@ node scripts/test-game.mjs             # gameplay checks + screenshots
 npm --prefix scripts run test:cover    # opening screen and real game start
 npm --prefix scripts run test:hands    # actual movement and deformed hand vertices
 npm --prefix scripts run test:morning  # difficulty, morning movement and restart
+npm --prefix scripts run test:lanterns # lanterns, oil/altar glow and green dawn
 npm --prefix scripts run preview:character # front/side/back/studio captures
 ```
 
@@ -234,7 +246,9 @@ headset browser), then *Enter VR* to look around in-headset.
    for a licensed/original, textured and skinned GLB. The current procedural
    character is playable but is not a photorealistic sculpt. Other scenery
    swap points remain in `index.html`/`js/scenery.js`/`js/altar.js`. Keep entity
-   IDs, gameplay components and the altar `.flame`/`.altar-light` hooks.
+   IDs, gameplay components and the altar `.altar-lantern`/`.altar-light` hooks.
+   The lantern's `glow` property must continue responding to altar state.
+   Keep its `.flame` transform at the light source for spatial ignition audio.
 2. **Optional recorded sound upgrade.** The current sound assets live in
    `assets/sounds/` and are played through `MSAudio`. Replace them only with
    properly licensed nonverbal recordings, retaining mono spatial voices,
