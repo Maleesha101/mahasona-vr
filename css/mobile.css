@@ -1,0 +1,60 @@
+#mobile-controls { display:none; }
+
+@media (any-pointer: coarse), (hover: none) {
+  #title-screen .cover-keys { display:none; }
+  #title-screen .touch-hint { display:block; max-width:32ch; color:#d9d0bd; line-height:1.35; }
+
+  #oil-box { top:max(10px, env(safe-area-inset-top)); left:max(10px, env(safe-area-inset-left));
+    width:min(36vw, 150px); box-sizing:border-box; }
+  #altar-box { top:max(10px, env(safe-area-inset-top)); right:max(10px, env(safe-area-inset-right));
+    padding:7px 8px; font-size:12px; white-space:nowrap; }
+  #drum-box { top:58px; right:max(10px, env(safe-area-inset-right)); bottom:auto; padding:7px 8px; font-size:12px; }
+  #prompt { top:58%; bottom:auto; left:50%; box-sizing:border-box; max-width:68vw; font-size:clamp(15px, 4vw, 19px); text-align:center; }
+  #toast { left:50%; box-sizing:border-box; max-width:86vw; font-size:clamp(17px, 5vw, 22px); }
+  #morning-banner { top:max(10px, env(safe-area-inset-top)); left:50%; box-sizing:border-box; max-width:calc(100vw - 24px); }
+
+  #mobile-controls { display:block; position:absolute; inset:0; z-index:40; pointer-events:none; }
+  .mobile-stick { position:absolute; left:max(18px, env(safe-area-inset-left)); bottom:max(28px, env(safe-area-inset-bottom));
+    width:136px; height:136px; pointer-events:auto; touch-action:none; user-select:none; }
+  .stick-base { position:absolute; inset:0; border:1px solid rgba(232,221,196,.48); border-radius:50%;
+    background:rgba(8,10,14,.38); box-shadow:0 2px 12px rgba(0,0,0,.35); }
+  .stick-thumb { position:absolute; left:50%; top:50%; width:54px; height:54px; transform:translate(-50%,-50%);
+    border:1px solid rgba(242,182,61,.8); border-radius:50%; background:rgba(185,122,30,.55); }
+  .stick-label { position:absolute; right:0; bottom:-20px; left:0; color:#e8ddc4; font:600 11px/1 Georgia,serif;
+    letter-spacing:.14em; text-align:center; text-shadow:0 1px 3px #000; pointer-events:none; }
+  .mobile-actions { position:absolute; right:max(14px, env(safe-area-inset-right));
+    bottom:calc(max(14px, env(safe-area-inset-bottom)) + 66px); display:flex; gap:8px; pointer-events:auto; }
+  .mobile-actions button { min-width:68px; min-height:54px; padding:8px 10px; border:1px solid #c9a84c;
+    border-radius:8px; color:#f6e7c1; background:rgba(36,26,13,.9); font:700 13px Georgia,serif;
+    letter-spacing:.06em; touch-action:manipulation; }
+  .mobile-actions button:active { background:#634016; transform:scale(.97); }
+}
+
+@media (max-width:760px) {
+  #title-screen .cover-panel { padding:18px max(18px, env(safe-area-inset-right)) max(76px, env(safe-area-inset-bottom))
+      max(18px, env(safe-area-inset-left)); gap:clamp(8px, 1.8vh, 14px); }
+  #title-screen h1 { font-size:clamp(42px, 12vw, 76px); }
+  #title-screen .cover-en { margin-top:-6px; font-size:clamp(21px, 6vw, 29px); letter-spacing:.28em; }
+  #title-screen .cover-sub { margin-top:2px; font-size:clamp(17px, 4.7vw, 22px); }
+  #title-screen #difficulty-options legend { font-size:15px; }
+  #title-screen .difficulty-option span { box-sizing:border-box; min-height:48px; padding:7px 4px 7px 24px; font-size:17px; }
+  #title-screen .difficulty-option small { font-size:11px; }
+  #title-screen #begin-btn { min-height:48px; padding:11px 22px; font-size:21px; }
+  #title-screen .cover-foot { font-size:14px; }
+
+  #win-screen, #lose-screen { box-sizing:border-box; overflow-y:auto; overscroll-behavior:contain;
+    justify-content:safe center; padding:max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); }
+  #win-screen h2, #lose-screen h2 { font-size:clamp(24px, 7vw, 34px); }
+  #win-screen .sinhala { font-size:16px; }
+  #win-screen p, #lose-screen p { font-size:15px; }
+  #win-screen .end-actions { gap:8px; }
+  #win-screen .end-actions button, #lose-screen button { min-height:48px; padding:10px 14px; font-size:15px; }
+}
+
+@media (max-width:400px) {
+  #oil-box { width:118px; }
+  #altar-box { font-size:11px; }
+  .mobile-stick { width:124px; height:124px; }
+  .stick-thumb { width:50px; height:50px; }
+  .mobile-actions button { min-width:62px; }
+}

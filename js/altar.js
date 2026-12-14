@@ -28,6 +28,8 @@
       this.fwd = new AFRAME.THREE.Vector3();
       this.toAltar = new AFRAME.THREE.Vector3();
       this.q = new AFRAME.THREE.Quaternion();
+      this.touchControls = window.matchMedia &&
+        window.matchMedia('(any-pointer: coarse), (hover: none)').matches;
       this.el.object3D.getWorldPosition(this.pos);
       this.pos.y = 1.3; // aim at the lamp bowl height
 
@@ -84,7 +86,9 @@
       this.toAltar.subVectors(this.pos, this.camPos).normalize();
       if (this.fwd.dot(this.toAltar) > 0.82) {
         this.inRange = true;
-        MS.emit('ms-prompt', { text: '[E] Light the altar' });
+        MS.emit('ms-prompt', {
+          text: this.touchControls ? 'Tap LIGHT to light the altar' : '[E] Light the altar'
+        });
       }
     }
   });

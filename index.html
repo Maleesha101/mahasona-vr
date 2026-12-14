@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MAHA SOHONA — Light the lamps before dawn</title>
 <link rel="icon" href="data:,">
 <link rel="preload" href="assets/cover/sohona-cover.svg" as="image">
@@ -82,6 +82,7 @@
 
 </style>
 <link rel="stylesheet" href="css/cover.css">
+<link rel="stylesheet" href="css/mobile.css">
 </head>
 <body>
 
@@ -302,6 +303,16 @@
     Drum <span id="drum-label">[F] ready</span>
     <div id="drum-bar-outer"><div id="drum-bar"></div></div>
   </div>
+  <div id="mobile-controls" aria-label="Touch controls">
+    <div id="move-stick" class="mobile-stick" role="group" aria-label="Movement joystick">
+      <div class="stick-base" aria-hidden="true"><span class="stick-thumb"></span></div>
+      <span class="stick-label" aria-hidden="true">MOVE</span>
+    </div>
+    <div class="mobile-actions">
+      <button id="mobile-light-btn" type="button" aria-label="Light altar">LIGHT</button>
+      <button id="mobile-drum-btn" type="button" aria-label="Beat drum">DRUM</button>
+    </div>
+  </div>
   <div id="prompt"></div>
   <div id="toast"></div>
   <div class="hud-box" id="morning-banner" role="status">
@@ -317,6 +328,7 @@
     <h1 id="cover-title" lang="si">සොහොන</h1>
     <p class="cover-en">Sohona</p>
     <p class="cover-sub">The great cemetery demon walks tonight. Light three lamps before dawn, and do not look away.</p>
+    <p class="touch-hint">Move with the left control, drag to look, and tap Light or Drum.</p>
     <fieldset id="difficulty-options">
       <legend>Difficulty</legend>
       <div class="difficulty-choices">
