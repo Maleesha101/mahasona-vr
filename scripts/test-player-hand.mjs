@@ -152,11 +152,14 @@ try {
   const oil = await page.evaluate(() => {
     const lamp = document.getElementById('carried-lamp').components['lamp-oil'];
     const hand = document.getElementById('player-lantern-hand').components['player-lantern-hand'];
+    // Inspect lighting outside active play; empty oil now starts a fatal encounter.
+    const playing = MS.playing; MS.playing = false;
     MS.oil = 100; lamp.tick(0, 0);
     const full = hand.materials.skin.emissiveIntensity;
     MS.oil = 0; lamp.tick(0, 0);
     const low = hand.materials.skin.emissiveIntensity;
     MS.oil = 100; lamp.tick(0, 0);
+    MS.playing = playing;
     return { full, low, restored: hand.materials.skin.emissiveIntensity };
   });
   check('lantern oil dims the hand lighting and refill restores it', oil.full > oil.low * 1.5 && oil.low > 0 && Math.abs(oil.restored - oil.full) < 1e-8, oil);

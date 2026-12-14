@@ -94,6 +94,10 @@
 </head>
 <body>
 
+<audio id="title-music" preload="metadata" loop playsinline>
+  <source src="assets/sounds/mahasona-theme.mp3" type="audio/mpeg">
+</audio>
+
 <!-- ======================= 3D SCENE ======================= -->
 <a-scene dawn apply-textures daylight-foliage
   fog="type: exponential; color: #0a0f1a; density: 0.045"
@@ -360,6 +364,7 @@
     </dl>
     <div class="cover-actions">
       <button id="begin-btn" type="button" disabled>Begin the night</button>
+      <button id="title-music-toggle" class="cover-music-toggle" type="button" aria-pressed="true">Music: On</button>
       <span class="cover-hint">or press Enter</span>
     </div>
     <p id="cover-status" class="cover-foot" role="status">Preparing the cemetery?</p>

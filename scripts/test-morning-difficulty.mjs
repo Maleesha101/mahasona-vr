@@ -310,7 +310,12 @@ try {
       const defeated = await page.evaluate(() => {
         const rig = document.getElementById('playerRig'), before = rig.object3D.position.clone();
         const rejected = !MS.beginExploration();
-        for (let i = 0; i < 20; i++) rig.components['player-move'].tick(i * 50, 50);
+        const demon = document.getElementById('sohon');
+        for (let i = 0; i < 80; i++) {
+          rig.components['player-move'].tick(i * 50, 50);
+          demon.components['fatal-encounter'].tick(i * 50, 50);
+          demon.components['mahasona-model'].tick(i * 50, 50);
+        }
         return { rejected, over: MS.over, won: MS.won, exploring: MS.exploring, moved: before.distanceTo(rig.object3D.position),
           loseVisible: getComputedStyle(document.getElementById('lose-screen')).display !== 'none' };
       });

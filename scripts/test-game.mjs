@@ -409,7 +409,8 @@ try {
     demon.components['sohon-ai'].stunUntil = 0;
   });
   await wait(() => MS.over && !MS.won);
-  check('demon catch still ends run', await page.evaluate(() => document.getElementById('lose-screen').style.display !== 'none'));
+  await wait(() => !MS.caught && document.getElementById('lose-screen').style.display !== 'none');
+  check('demon catch completes its fatal animation and ends the run', await page.evaluate(() => document.getElementById('lose-screen').style.display !== 'none'));
   await reset();
   await page.evaluate(() => ['altar-0', 'altar-1', 'altar-2'].forEach(id => document.getElementById(id).components.altar.lightAltar()));
   check('third lamp pauses the night for the final ritual', await page.evaluate(() =>

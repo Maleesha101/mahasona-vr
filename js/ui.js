@@ -112,6 +112,36 @@
       this.toastUntil = 0;
       this.lastLowWarning = 0;
 
+      var titleMusic = grab('title-music');
+      var musicToggle = grab('title-music-toggle');
+      var titleMusicMuted = false;
+      titleMusic.volume = 0.45;
+      function syncMusicToggle() {
+        var on = !titleMusicMuted;
+        musicToggle.setAttribute('aria-pressed', on ? 'true' : 'false');
+        musicToggle.textContent = on ? 'Music: On' : 'Music: Off';
+      }
+      function playTitleMusic() {
+        if (MS.started || titleMusicMuted) return;
+        titleMusic.play().then(syncMusicToggle).catch(function () {
+          syncMusicToggle();
+        });
+      }
+      window.addEventListener('pointerdown', playTitleMusic);
+      window.addEventListener('keydown', function (event) {
+        if (event.code !== 'Tab') playTitleMusic();
+      });
+      musicToggle.addEventListener('click', function (event) {
+        event.stopPropagation();
+        titleMusicMuted = !titleMusicMuted;
+        if (titleMusicMuted) {
+          titleMusic.pause();
+          syncMusicToggle();
+        }
+        else playTitleMusic();
+      });
+      syncMusicToggle();
+
       MS.ui = { hud: this.hud, winScreen: this.winScreen, loseScreen: this.loseScreen };
 
       var self = this;
@@ -139,6 +169,12 @@
       syncDifficulty();
       function beginNight() {
         if (MS.started || !scene.hasLoaded) return;
+        titleMusic.volume = 0.45;
+        setTimeout(function () {
+          titleMusic.volume = 0;
+          titleMusic.pause();
+        }, 350);
+        syncMusicToggle();
         if (window.MSAudio) window.MSAudio.ensure();
         MS.started = true;
         difficultyOptions.disabled = true;

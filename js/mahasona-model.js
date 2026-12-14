@@ -3,6 +3,14 @@
 (function () {
   'use strict';
   var T = AFRAME.THREE;
+  function smooth(value) {
+    value = Math.max(0, Math.min(1, value));
+    return value * value * (3 - 2 * value);
+  }
+  function pulse(value, start, peak, end) {
+    return value <= peak ? smooth((value - start) / (peak - start)) :
+      1 - smooth((value - peak) / (end - peak));
+  }
   AFRAME.registerComponent('mahasona-model', {
     schema: { detailDistance: { default: 16 } },
     init: function () {
@@ -14,10 +22,11 @@
       this.model.traverse(function(o){if(o.name==='hair-flow-lines'||o.name==='hand-nails')this.detailMeshes.push(o);}.bind(this));
       this.phase=0;this.breath=0;this.roar=0;this.lodTimer=0;this.stepIndex=-1;this.wasMoving=false;
       this.handClock=0;this.handReach=0;this.handGrip=.16;this.handSpread=.025;
+      this.fatalPoseActive=false;this.fatalProgress=0;this.fatalPhase='none';
       this.cameraPosition=new T.Vector3();this.worldPosition=new T.Vector3();
       this.metrics={triangles:0,drawCalls:0,textures:Object.keys(this.maps).length};
       this.model.traverse(function(o){if(o.isMesh){this.metrics.drawCalls++;this.metrics.triangles+=(o.geometry.index?o.geometry.index.count:o.geometry.getAttribute('position').count)/3;}}.bind(this));
-      this.onReset=function(){this.phase=0;this.breath=0;this.roar=0;this.stepIndex=-1;this.wasMoving=false;this.handClock=0;this.handReach=0;this.handGrip=.16;this.handSpread=.025;this.rig.head.rotation.set(0,0,0);this.pose(0,0,'lurk',0);}.bind(this);
+      this.onReset=function(){this.phase=0;this.breath=0;this.roar=0;this.stepIndex=-1;this.wasMoving=false;this.handClock=0;this.handReach=0;this.handGrip=.16;this.handSpread=.025;this.fatalPoseActive=false;this.fatalProgress=0;this.fatalPhase='none';this.rig.head.rotation.set(0,0,0);this.rig.jaw.rotation.set(0,0,0);this.pose(0,0,'lurk',0);}.bind(this);
       window.addEventListener('ms-reset',this.onReset);
       this.pose(0,0,'lurk',0);
     },
@@ -84,12 +93,67 @@
       this.skirt.rotation.z = moving ? step * 0.025 : 0;
     },
 
+    // A captured player stays in place. The creature reaches, closes its
+    // fingers, draws its hands toward its mouth and makes two visible bites.
+    // Only existing rig joints move; there are no camera or geometry changes.
+    poseFatal: function (progress) {
+      var p = Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : 0;
+      var r = this.rig;
+      var reach = smooth(p / 0.30);
+      var grasp = smooth((p - 0.18) / 0.24);
+      var pull = smooth((p - 0.35) / 0.24);
+      var firstBite = pulse(p, 0.35, 0.48, 0.59);
+      var secondBite = pulse(p, 0.61, 0.72, 0.84);
+      var mouthOpen = Math.max(firstBite, secondBite);
+      var closing = pulse(p, 0.48, 0.59, 0.65) + pulse(p, 0.72, 0.84, 0.90);
+      var swallow = p > 0.84 ? Math.sin(smooth((p - 0.84) / 0.16) * Math.PI) : 0;
+      this.fatalPoseActive = true;
+      this.fatalProgress = p;
+      this.fatalPhase = p < 0.175 ? 'approach' : p < 0.42 ? 'grab' : p < 0.84 ? 'bite' : 'swallow';
+      this.roar = 0; this.stepIndex = -1; this.wasMoving = false;
+      this.handReach = reach; this.handGrip = 0.12 + grasp * 0.78; this.handSpread = 0.10 * (1 - grasp) + 0.025;
+      r.body.position.y = this.baseY - 0.10 * reach - 0.018 * closing;
+      r.chest.rotation.set(0.035 + 0.18 * reach + 0.06 * closing,
+        Math.sin(p * Math.PI * 4) * 0.025 * grasp, 0);
+      r.chest.scale.set(1 + swallow * 0.01, 1 - closing * 0.008, 1 + swallow * 0.025);
+      r.head.rotation.set(-0.05 + 0.24 * reach - 0.10 * mouthOpen + 0.065 * closing,
+        Math.sin(p * Math.PI * 4) * 0.035 * grasp,
+        Math.sin(p * Math.PI * 6) * 0.025 * grasp);
+      r.jaw.rotation.set(0.018 + mouthOpen * 0.79 + swallow * 0.055, 0, 0);
+      var shoulder = -0.10 - reach * 0.65 + pull * 0.45;
+      var elbow = -0.13 - reach * 0.10 - pull * 1.35;
+      r.armL.rotation.set(shoulder, grasp * 0.12, -0.16 - (1 - grasp) * 0.10);
+      r.armR.rotation.set(shoulder, -grasp * 0.12, 0.16 + (1 - grasp) * 0.10);
+      for (var side = 0; side < 2; side++) {
+        var sign = side === 0 ? -1 : 1;
+        r.elbows[side].rotation.x = elbow;
+        r.hands[side].rotation.set(-0.10 - grasp * 0.14, sign * grasp * 0.15, sign * 0.04);
+        for (var finger = 0; finger < 4; finger++) {
+          var curl = this.handGrip + Math.sin(p * Math.PI * 2 + finger * 0.4) * 0.025 * grasp;
+          r.fingers[side][finger].rotation.set(-curl, 0, (finger - 1.5) * this.handSpread);
+          r.fingerTips[side][finger].rotation.set(-curl * 0.72, 0, 0);
+        }
+        r.thumbs[side].rotation.set(-this.handGrip * 0.3,
+          sign * (0.05 + this.handGrip * 0.55), sign * (-0.06 - this.handGrip * 0.2));
+        r.thumbTips[side].rotation.set(-this.handGrip * 0.25, 0, -sign * this.handGrip * 0.25);
+      }
+      r.legL.rotation.x = 0.06 * reach; r.legR.rotation.x = -0.035 * reach;
+      r.knees[0].rotation.x = 0.11 * reach; r.knees[1].rotation.x = 0.09 * reach;
+      this.skirt.rotation.z = 0;
+    },
+
     tick: function (time, dtMs) {
       if (!this.rig) return;
       var ai = this.el.components['sohon-ai'];
-      var active = window.MS && window.MS.playing;
+      var MS = window.MS;
+      var active = MS && MS.playing;
       var dt = Math.min((dtMs || 0) / 1000, 0.05);
-      this.pose(dt, active && ai ? ai.speed : 0, active && ai ? ai.state : 'lurk', ai ? ai.headYaw : 0);
+      if (MS && (MS.caught || (MS.over && !MS.won && this.fatalPoseActive))) {
+        this.poseFatal(MS.caught ? MS.attackProgress : 1);
+      } else {
+        this.fatalPoseActive = false;
+        this.pose(dt, active && ai ? ai.speed : 0, active && ai ? ai.state : 'lurk', ai ? ai.headYaw : 0);
+      }
       // No pulsing/flashing eyes. Distant detail is hidden, eyes remain visible.
       this.lodTimer -= dt;
       if (this.lodTimer <= 0 && this.el.sceneEl.camera) {
