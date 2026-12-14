@@ -189,7 +189,7 @@ locomotion, controller ray interaction and a hand-held lamp are listed
 under NEXT STEPS. For now: start the run on desktop (or tap *Begin* in the
 headset browser), then *Enter VR* to look around in-headset.
 
-## Cultural guidelines (followed strictly)
+## Cultural guidelines
 
 - Respectful treatment of Sinhala folk belief and Sinhala Buddhism.
   **The Buddha is not depicted**; no rituals, practitioners or religion
@@ -237,7 +237,7 @@ headset browser), then *Enter VR* to look around in-headset.
   and four small shared textures; geometry is generated once at startup.
   Breathing, gait, roar, head attention and synchronized footfalls use the
   existing rig. The supplied cover is isolated from gameplay styles and assets.
-- **A-Frame 1.7 gotchas found by testing** (save yourself the debugging):
+- **A-Frame 1.7 gotchas found by testing**:
   `a-cone`'s `radius` attribute is ignored — use
   `geometry="primitive: cone; radiusBottom: …; radiusTop: …"` (same for
   tapered cylinders: `radiusTop/radiusBottom`, no `radius2`);
@@ -246,28 +246,3 @@ headset browser), then *Enter VR* to look around in-headset.
   `(0,0,-1).applyQuaternion(q)`; look-controls 1.7 derives camera
   rotation each tick from `yawObject`/`pitchObject` (there is no
   `lc.yaw`/`lc.pitch` anymore).
-
-## NEXT STEPS
-
-1. **Production sculpt and models.** Follow [MAHASONA-ASSETS](docs/MAHASONA-ASSETS.md)
-   for a licensed/original, textured and skinned GLB. The current procedural
-   character is playable but is not a photorealistic sculpt. Other scenery
-   swap points remain in `index.html`/`js/scenery.js`/`js/altar.js`. Keep entity
-   IDs, gameplay components and the altar `.altar-lantern`/`.altar-light` hooks.
-   The lantern's `glow` property must continue responding to altar state.
-   Keep its `.flame` transform at the light source for spatial ignition audio.
-2. **Optional recorded sound upgrade.** The current sound assets live in
-   `assets/sounds/` and are played through `MSAudio`. Replace them only with
-   properly licensed nonverbal recordings, retaining mono spatial voices,
-   loop boundaries and event connections. Still avoid human dialogue and real
-   mantras/chants.
-3. **Thovil-inspired drum rhythm mini-game.** Upgrade `F` from a single
-   beat to a short call-and-response rhythm (invented pattern): tap in
-   time to push him further / stun longer. `drum.js` already owns the
-   cooldown and pushback plumbing.
-4. **Full VR controls:** thumbstick locomotion on `#playerRig`,
-   controller ray for `E`/`F`, lamp attached to a controller instead of
-   gaze, haptics pulse on drum beats and when he is close.
-5. **Polish:** gravestone epitaph decals, fireflies, rain option,
-   a second demon phase
-   after the second altar, save-best-time in `localStorage`.
