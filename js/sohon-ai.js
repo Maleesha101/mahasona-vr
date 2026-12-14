@@ -29,15 +29,36 @@
       this.dir = new THREE.Vector3();
       this.faceDir = new THREE.Vector3();
       this.resetEncounter();
+      this.fadingMeshes = [];
       var self = this;
       this.onReset = function () {
+        self.fadingMeshes.forEach(function (entry) {
+          entry.copies.forEach(function (material) { material.dispose(); });
+          entry.mesh.material = entry.original;
+        });
+        self.fadingMeshes.length = 0;
         self.el.object3D.position.copy(self.spawn);
         self.el.object3D.rotation.set(0, 0, 0);
         self.el.object3D.scale.set(1, 1, 1);
         self.el.setAttribute('visible', true);
         self.resetEncounter();
       };
-      this.onWin = function () { self.melting = true; self.speed = 0; };
+      this.onWin = function () {
+        self.melting = true;
+        self.speed = 0;
+        self.fade = 1;
+        self.el.object3D.traverse(function (mesh) {
+          if (!mesh.isMesh || !mesh.material) return;
+          var original = mesh.material;
+          var copies = [].concat(original).map(function (material) {
+            var copy = material.clone();
+            copy.transparent = true;
+            return copy;
+          });
+          self.fadingMeshes.push({ mesh: mesh, original: original, copies: copies });
+          mesh.material = Array.isArray(original) ? copies : copies[0];
+        });
+      };
       window.addEventListener('ms-reset', this.onReset);
       window.addEventListener('ms-win', this.onWin);
     },
@@ -116,7 +137,16 @@
         pos.y -= dt * 0.7;
         var s = Math.max(0.05, this.el.object3D.scale.x - dt * 0.3);
         this.el.object3D.scale.setScalar(s);
-        if (pos.y < -3.4) this.el.setAttribute('visible', false);
+        this.fade = Math.max(0, this.fade - dt / 3);
+        this.fadingMeshes.forEach(function (entry) {
+          entry.copies.forEach(function (mat, index) {
+            mat.opacity = (Array.isArray(entry.original) ? entry.original[index] : entry.original).opacity * this.fade;
+          }, this);
+        }, this);
+        if (!this.fade) {
+          this.el.setAttribute('visible', false);
+          this.melting = false;
+        }
         return;
       }
       if (!MS.playing) { this.speed = 0; this.groundSpeed = 0; return; }

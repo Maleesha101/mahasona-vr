@@ -134,7 +134,7 @@
 
     tick: function (time, dtMs) {
       var MS = window.MS;
-      if (!MS || !(MS.playing || MS.exploring)) return;
+      if (!MS || !(MS.playing || MS.exploring || (MS.won && !MS.dawnComplete))) return;
       var dt = Math.min(dtMs / 1000, 0.05);
       if (!this.cam) return;
       if (!UP) UP = new AFRAME.THREE.Vector3(0, 1, 0);

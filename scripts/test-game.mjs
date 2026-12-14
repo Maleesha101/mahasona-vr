@@ -412,8 +412,11 @@ try {
   check('demon catch still ends run', await page.evaluate(() => document.getElementById('lose-screen').style.display !== 'none'));
   await reset();
   await page.evaluate(() => ['altar-0', 'altar-1', 'altar-2'].forEach(id => document.getElementById(id).components.altar.lightAltar()));
+  check('third lamp pauses the night for the final ritual', await page.evaluate(() =>
+    MS.ritual === 'ready' && !MS.won && !MS.playing && !MSAudio.dawnMode));
+  await page.click('#banish-btn');
   await wait(() => MS.won && MS.over);
-  check('three lit altars still trigger dawn', (await state()).won);
+  check('completed banishment triggers dawn', (await state()).won);
   // Advance actual transitions with bounded ticks so headless FPS does not affect the regression.
   const dawn = await page.evaluate(() => {
     const scene = document.querySelector('a-scene');
