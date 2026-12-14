@@ -162,35 +162,8 @@ camera comfort and the optional GLB fallback. Set
 are written to `scripts/shots/`. Headless checks do not certify headset frame
 rate, audio localization or comfort; test those on the target headset over HTTPS.
 
-## Deploy (GitHub Pages / Netlify) — needed for HTTPS headset testing
-
-VR requires a **secure context** (HTTPS), so `localhost` alone won't cut it
-on a headset. The game is fully static — deploy as-is:
-
-**GitHub Pages**
-1. In the repository, open **Settings → Pages** and set the source to **GitHub Actions**.
-2. Push to `maleesha-main-audio` or run **Deploy to GitHub Pages** from the Actions tab.
-3. The workflow publishes the static site to `https://<user>.github.io/<repo>/`.
-
-The site has no build step; GitHub Actions copies `index.html`, `assets/`, `css/`
-and `js/` into a Pages artifact and deploys it.
-
-**Docker**
-
-Build and run the Nginx image locally:
-
-```bash
-docker build -t maha-sohona .
-docker run --rm -p 8080:80 maha-sohona
-# then open http://localhost:8080
-```
-
-**Netlify**
-1. Drag this folder onto <https://app.netlify.com/drop>, or connect the repo.
-2. No build command, publish directory = project root.
-3. Live at `https://<name>.netlify.app`.
-
-Then open that HTTPS URL in the Quest browser (or `adb`/Meta Quest Link).
+##  Live URL
+https://maleesha101.github.io/mahasona-vr/
 
 ## Entering VR
 
