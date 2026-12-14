@@ -144,9 +144,22 @@ VR requires a **secure context** (HTTPS), so `localhost` alone won't cut it
 on a headset. The game is fully static — deploy as-is:
 
 **GitHub Pages**
-1. Push this folder to a GitHub repo.
-2. Repo → Settings → Pages → Source: *Deploy from a branch* → `main` / root.
-3. Your game is live at `https://<user>.github.io/<repo>/`.
+1. In the repository, open **Settings → Pages** and set the source to **GitHub Actions**.
+2. Push to `maleesha-main-audio` or run **Deploy to GitHub Pages** from the Actions tab.
+3. The workflow publishes the static site to `https://<user>.github.io/<repo>/`.
+
+The site has no build step; GitHub Actions copies `index.html`, `assets/`, `css/`
+and `js/` into a Pages artifact and deploys it.
+
+**Docker**
+
+Build and run the Nginx image locally:
+
+```bash
+docker build -t maha-sohona .
+docker run --rm -p 8080:80 maha-sohona
+# then open http://localhost:8080
+```
 
 **Netlify**
 1. Drag this folder onto <https://app.netlify.com/drop>, or connect the repo.
