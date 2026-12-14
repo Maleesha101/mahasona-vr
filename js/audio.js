@@ -5,6 +5,7 @@
  *
  * Layers:
  *   music     gameplay loop crossfades into morning ambience at sunrise
+ *   ritual    distant Yak Bera drumming underneath the gameplay music
  *   approach  head-relative 3D ghost loop, louder at close range
  *   footsteps ground-level 3D loop, cadence follows measured movement
  *   crickets  tiny high chirps, irregular bursts
@@ -22,6 +23,8 @@
     heartTimer: 0, cricketTimer: 0, birdTimer: 0,
     dawnMode: false,
     morningAmbience: { volume: 0.50 },
+    ritualDrums: { volume: 0.25 },
+    gameOverScream: { volume: 0.70 },
     lampIgnite: { volume: 0.70 },
     ghostApproach: { rangeMeters: 18, minVolume: 0.04, maxVolume: 0.65 },
     ghostFootsteps: {
@@ -43,6 +46,42 @@
       if (!response.ok) throw new Error('HTTP ' + response.status);
       return response.arrayBuffer();
     }).then(function (data) { return ctx.decodeAudioData(data); });
+  }
+
+  function setupGameOverScream(ctx) {
+    var buffer, source;
+    var caught = false;
+    var gain = ctx.createGain();
+    gain.connect(A.master);
+
+    function playIfReady() {
+      if (!buffer || !caught) return;
+      var voice = ctx.createBufferSource();
+      voice.buffer = buffer;
+      gain.gain.value = A.gameOverScream.volume;
+      voice.connect(gain);
+      voice.onended = function () {
+        voice.disconnect();
+        if (source === voice) source = null;
+      };
+      source = voice;
+      voice.start();
+    }
+
+    window.addEventListener('ms-game-over', function () {
+      if (caught) return;
+      caught = true;
+      playIfReady();
+    });
+    window.addEventListener('ms-reset', function () {
+      caught = false;
+      if (source) source.stop();
+      source = null;
+    });
+    loadBuffer(ctx, 'assets/sounds/game-over-scream.mp3').then(function (decoded) {
+      buffer = decoded;
+      playIfReady();
+    }).catch(function (error) { console.warn('Game-over scream unavailable:', error); });
   }
 
   // Update active one-shots in the same camera-relative space as the ghost layers.
@@ -166,6 +205,12 @@
     var crossfadeSeconds = 3;
     var night = { source: null };
     var morning = { source: null };
+    var distantDrums = ctx.createBiquadFilter();
+    distantDrums.type = 'lowpass';
+    distantDrums.frequency.value = 1400;
+    distantDrums.Q.value = 0.7;
+    distantDrums.connect(A.master);
+    var ritual = { source: null, output: distantDrums };
 
     function start(track, volume, fadeSeconds) {
       if (!track.buffer || track.source) return;
@@ -180,7 +225,7 @@
       source.buffer = track.buffer;
       source.loop = true;
       source.connect(gain);
-      gain.connect(A.master);
+      gain.connect(track.output || A.master);
       track.source = source;
       track.gain = gain;
       source.onended = function () {
@@ -198,8 +243,13 @@
 
     function sync() {
       var MS = window.MS;
-      if (MS.playing) start(night, 0.3, 0);
-      else if (!MS.won) stop(night);
+      if (MS.playing) {
+        start(night, 0.3, 0);
+        start(ritual, A.ritualDrums.volume, 1);
+      } else if (!MS.won) {
+        stop(night);
+        stop(ritual);
+      }
       if (A.dawnMode && MS.won && MS.altarsLit === MS.altarsTotal) {
         start(morning, A.morningAmbience.volume, crossfadeSeconds);
       }
@@ -213,23 +263,29 @@
     }
 
     A.startSunriseMusic = function () {
-      if (night.source) {
-        var now = ctx.currentTime;
-        night.gain.gain.setValueAtTime(night.gain.gain.value, now);
-        night.gain.gain.linearRampToValueAtTime(0, now + crossfadeSeconds);
-        night.source.stop(now + crossfadeSeconds);
-      }
+      var now = ctx.currentTime;
+      [night, ritual].forEach(function (track) {
+        if (!track.source) return;
+        var gain = track.gain.gain;
+        var level = gain.value;
+        gain.cancelScheduledValues(now);
+        gain.setValueAtTime(level, now);
+        gain.linearRampToValueAtTime(0, now + crossfadeSeconds);
+        track.source.stop(now + crossfadeSeconds);
+      });
       sync();
     };
 
     function stopMusic() {
       stop(night);
+      stop(ritual);
       stop(morning);
     }
     window.addEventListener('ms-game-over', stopMusic);
     window.addEventListener('ms-reset', stopMusic);
     A.updateMusic = sync;
     preload(night, 'assets/sounds/background-music.mp3');
+    preload(ritual, 'assets/sounds/ritual-drums.mp3');
     preload(morning, 'assets/sounds/morning-ambience.mp3');
   }
 
@@ -244,6 +300,7 @@
     setupLampIgnition(ctx);
 
     setupMusic(ctx);
+    setupGameOverScream(ctx);
 
     loadBuffer(ctx, 'assets/sounds/ghost-approach.mp3')
       .then(function (buffer) {
