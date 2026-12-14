@@ -5,7 +5,7 @@
  * - Standing < 4 m from the ambalama bench refills slowly.
  * - Clay oil pots (class .oil-pot) give a one-shot top-up and then
  *   respawn after a delay (component `oil-pot` below).
- * - Light intensity + flame scale track oil level; the flame gutters
+ * - Light intensity + lantern panel glow track oil level; the light gutters
  *   when oil is nearly gone. Near-zero oil does NOT kill the player —
  *   the demon simply gets much bolder (see sohon-ai.js), and the
  *   ambalama/pots are the way back. HUD bar lives in ui.js.
@@ -21,7 +21,8 @@
   AFRAME.registerComponent('lamp-oil', {
     init: function () {
       this.light = this.el.querySelector('#lamp-light');
-      this.flame = this.el.querySelector('.lamp-flame');
+      this.lantern = this.el.querySelector('[lantern-model]');
+      this.hand = this.el.querySelector('[player-lantern-hand]');
       this.rig = document.getElementById('playerRig');
       this.ambalama = new AFRAME.THREE.Vector3(0, 0, 16);
       this.pos = new AFRAME.THREE.Vector3();
@@ -62,10 +63,10 @@
       var glow = (0.025 + 0.975 * level) * flick;
 
       if (this.light) this.light.setAttribute('intensity', (18 * glow).toFixed(3));
-      if (this.flame) {
-        var s = 0.35 + 0.65 * glow;
-        this.flame.setAttribute('scale', s.toFixed(3) + ' ' + (s * (0.9 + 0.2 * flick)).toFixed(3) + ' ' + s.toFixed(3));
-      }
+      var model = this.lantern && this.lantern.components['lantern-model'];
+      if (model) model.setGlow(glow);
+      var hand = this.hand && this.hand.components['player-lantern-hand'];
+      if (hand) hand.setGlow(glow);
     },
 
     /* Called by oil-pot when the player walks over a pot. */

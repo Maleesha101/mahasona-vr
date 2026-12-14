@@ -1,7 +1,7 @@
 /*
  * dawn.js — the win transition. When the third altar is lit
  * (game-state emits ms-win), dawn breaks over ~9 seconds:
- * sky warms, fog thins and turns amber, moonlight becomes sunrise,
+ * sky warms, fog thins and turns amber, trees become green, moonlight becomes sunrise,
  * birds start (audio.js). The demon melts away meanwhile
  * (sohon-ai.js). At the end the win screen appears.
  * On ms-reset everything snaps back to night.
@@ -47,6 +47,8 @@
 
     apply: function (p) {
       var scene = this.el;
+      var foliage = scene.components['daylight-foliage'];
+      if (foliage) foliage.apply(p);
       // sky
       this.tmp.copy(this.bgNight).lerp(this.bgDawn, p);
       scene.setAttribute('background', 'color: #' + this.tmp.getHexString());

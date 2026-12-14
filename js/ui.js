@@ -151,6 +151,8 @@
         lockPointer(self.canvas);
       }
       beginButton.addEventListener('click', beginNight);
+      grab('mobile-light-btn').addEventListener('click', function () { dispatchGameKey('KeyE'); });
+      grab('mobile-drum-btn').addEventListener('click', function () { dispatchGameKey('KeyF'); });
       window.addEventListener('keydown', function (event) {
         if ((event.code === 'Enter' || event.code === 'NumpadEnter') && !event.repeat && !MS.started &&
             !beginButton.disabled) {

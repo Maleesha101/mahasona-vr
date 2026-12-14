@@ -28,19 +28,46 @@
       this.tmpRight = new AFRAME.THREE.Vector3();
       this.tmpMove = new AFRAME.THREE.Vector3();
       this.q = new AFRAME.THREE.Quaternion();
+      this.touchMove = { forward: 0, right: 0 };
+      this.stick = document.getElementById('move-stick');
+      this.stickBase = this.stick && this.stick.querySelector('.stick-base');
+      this.stickThumb = this.stick && this.stick.querySelector('.stick-thumb');
+      this.stickPointerId = null;
       this.cam = this.el.sceneEl.querySelector('a-camera');
       this.collectColliders();
 
       var self = this;
       this.onKeyDown = function (e) { self.keys[e.code] = true; };
       this.onKeyUp = function (e) { self.keys[e.code] = false; };
-      this.onBlur = function () { self.keys = {}; };
+      this.onBlur = function () { self.keys = {}; self.resetStick(); };
+      this.onStickDown = function (e) {
+        if (e.pointerType === 'mouse') return;
+        self.stickPointerId = e.pointerId;
+        self.updateStick(e);
+        e.preventDefault();
+      };
+      this.onStickMove = function (e) {
+        if (e.pointerId !== self.stickPointerId) return;
+        self.updateStick(e);
+        e.preventDefault();
+      };
+      this.onStickEnd = function (e) {
+        if (e.pointerId !== self.stickPointerId) return;
+        self.resetStick();
+      };
       window.addEventListener('keydown', this.onKeyDown);
       window.addEventListener('keyup', this.onKeyUp);
       window.addEventListener('blur', this.onBlur);
+      if (this.stickBase) {
+        this.stickBase.addEventListener('pointerdown', this.onStickDown);
+        window.addEventListener('pointermove', this.onStickMove, { passive: false });
+        window.addEventListener('pointerup', this.onStickEnd);
+        window.addEventListener('pointercancel', this.onStickEnd);
+      }
 
       this.onReset = function () {
         self.keys = {};
+        self.resetStick();
         self.el.setAttribute('position', '0 0 13');
         self.el.setAttribute('rotation', '0 0 0'); // camera looks -Z, toward the banyan
         // reset look-controls too, or you'd restart facing a wall.
@@ -71,6 +98,38 @@
       window.removeEventListener('keyup', this.onKeyUp);
       window.removeEventListener('blur', this.onBlur);
       window.removeEventListener('ms-reset', this.onReset);
+      if (this.stickBase) this.stickBase.removeEventListener('pointerdown', this.onStickDown);
+      window.removeEventListener('pointermove', this.onStickMove);
+      window.removeEventListener('pointerup', this.onStickEnd);
+      window.removeEventListener('pointercancel', this.onStickEnd);
+    },
+
+    updateStick: function (event) {
+      if (!this.stickBase || !this.stickThumb) return;
+      var rect = this.stickBase.getBoundingClientRect();
+      var max = (rect.width - this.stickThumb.offsetWidth) / 2;
+      if (max <= 0) return;
+      var dx = event.clientX - (rect.left + rect.width / 2);
+      var dy = event.clientY - (rect.top + rect.height / 2);
+      var distance = Math.sqrt(dx * dx + dy * dy);
+      if (distance > max) {
+        dx *= max / distance;
+        dy *= max / distance;
+      }
+      this.touchMove.right = dx / max;
+      this.touchMove.forward = -dy / max;
+      this.stickThumb.style.left = (rect.width / 2 + dx) + 'px';
+      this.stickThumb.style.top = (rect.height / 2 + dy) + 'px';
+    },
+
+    resetStick: function () {
+      this.stickPointerId = null;
+      this.touchMove.forward = 0;
+      this.touchMove.right = 0;
+      if (this.stickThumb) {
+        this.stickThumb.style.left = '';
+        this.stickThumb.style.top = '';
+      }
     },
 
     tick: function (time, dtMs) {
@@ -90,12 +149,15 @@
       this.tmpRight.crossVectors(this.tmpFwd, UP); // fwd x up = right (facing -Z => +X)
 
       var k = this.keys;
-      var f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0);
-      var r = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
+      var f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) +
+        this.touchMove.forward;
+      var r = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) +
+        this.touchMove.right;
       this.tmpMove.set(0, 0, 0)
         .addScaledVector(this.tmpFwd, f)
         .addScaledVector(this.tmpRight, r);
-      if (this.tmpMove.lengthSq() > 0) this.tmpMove.normalize();
+      var moveLengthSq = this.tmpMove.lengthSq();
+      if (moveLengthSq > 1) this.tmpMove.normalize();
 
       var pos = this.el.object3D.position;
       pos.addScaledVector(this.tmpMove, this.data.speed * dt);

@@ -3,11 +3,12 @@
  *
  * Interaction: stand within 3 m and look at the altar (dot product of
  * camera forward vs. direction to altar > 0.85), then press E.
- * Lighting shows the flame + point light, plays a soft chime, toasts
+ * Lighting illuminates the lantern panels + point light, plays a soft chime, toasts
  * progress, and notifies game-state. Third altar => ms-win (dawn).
  *
- * SWAP POINT: replace the primitive stand/tray/flame children in
- * index.html with a GLB model; keep class .flame / .altar-light hooks
+ * SWAP POINT: replace the stand/tray/lantern children in
+ * index.html with a GLB model; keep .altar-lantern / .altar-light hooks
+ * and the .flame transform used by audio.js as the ignition sound origin
  * (or adjust the selectors in init below to your model's nodes).
  */
 (function () {
@@ -19,7 +20,7 @@
     init: function () {
       this.lit = false;
       this.inRange = false;
-      this.flame = this.el.querySelector('.flame');
+      this.lantern = this.el.querySelector('.altar-lantern');
       this.light = this.el.querySelector('.altar-light');
       this.cam = document.getElementById('playerCam');
       this.rig = document.getElementById('playerRig');
@@ -28,6 +29,8 @@
       this.fwd = new AFRAME.THREE.Vector3();
       this.toAltar = new AFRAME.THREE.Vector3();
       this.q = new AFRAME.THREE.Quaternion();
+      this.touchControls = window.matchMedia &&
+        window.matchMedia('(any-pointer: coarse), (hover: none)').matches;
       this.el.object3D.getWorldPosition(this.pos);
       this.pos.y = 1.3; // aim at the lamp bowl height
 
@@ -47,14 +50,14 @@
 
     extinguish: function () {
       this.lit = false;
-      if (this.flame) this.flame.setAttribute('visible', 'false');
+      if (this.lantern) this.lantern.setAttribute('lantern-model', 'glow', 0);
       if (this.light) this.light.setAttribute('intensity', '0');
     },
 
     lightAltar: function () {
       if (this.lit) return;
       this.lit = true;
-      if (this.flame) this.flame.setAttribute('visible', 'true');
+      if (this.lantern) this.lantern.setAttribute('lantern-model', 'glow', 1);
       if (this.light) this.light.setAttribute('intensity', '1.6');
       var MS = window.MS;
       MS.emit('ms-altar-lit', { index: this.data.index });
@@ -84,7 +87,9 @@
       this.toAltar.subVectors(this.pos, this.camPos).normalize();
       if (this.fwd.dot(this.toAltar) > 0.82) {
         this.inRange = true;
-        MS.emit('ms-prompt', { text: '[E] Light the altar' });
+        MS.emit('ms-prompt', {
+          text: this.touchControls ? 'Tap LIGHT to light the altar' : '[E] Light the altar'
+        });
       }
     }
   });
