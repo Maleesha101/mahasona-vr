@@ -143,6 +143,77 @@ try {
   check('sculpted character has finite normals and unclipped surfaces', model.finite && model.invalidNormals === 0 && model.clippedBoundaries === 0);
   check('reference horns, volumetric face, grin, eyes and hair are modeled in 3D', Object.values(model.features).every(Boolean), JSON.stringify(model.features));
 
+  const drummer = await page.evaluate(() => {
+    const c = document.getElementById('ambalama-drummer')?.components['ambalama-drummer'];
+    if (!c?.model) return {};
+    const box = new AFRAME.THREE.Box3().setFromObject(c.model);
+    const parts = ['white-dhoti', 'bare-torso', 'collar-necklace', 'turban-wrap', 'geta-bera-drum', 'drum-head-left', 'drum-head-right', 'drum-strap'];
+    let triangles = 0, finite = true;
+    c.model.traverse(o => {
+      if (!o.isMesh) return;
+      triangles += (o.geometry.index?.count || o.geometry.attributes.position?.count || 0) / 3;
+      for (const value of o.geometry.getAttribute('position').array) if (!Number.isFinite(value)) finite = false;
+    });
+    c.tick(2000, 16);
+    const t0 = c.rig.elbows.map(e => e.rotation.x);
+    c.tick(2350, 16);
+    const t1 = c.rig.elbows.map(e => e.rotation.x);
+    const pos = document.getElementById('ambalama-drummer').object3D.position;
+    // Hands must sit wide near the drum ends — not crossed mid-drum.
+    // Hand boxes are world-space; convert offsets from the entity origin
+    // (2.05, 0.4, 15.35) — the 180° yaw only mirrors local x/z signs.
+    c.model.updateMatrixWorld(true);
+    const hands = [];
+    c.model.traverse(o => { if (o.name === 'hand') hands.push(new AFRAME.THREE.Box3().setFromObject(o).getCenter(new AFRAME.THREE.Vector3())); });
+    hands.sort((a, b) => a.x - b.x);
+    const handOffsets = hands.map(h => Math.abs(h.x - 2.05));
+    const necklaceBox = new AFRAME.THREE.Box3().setFromObject(c.model.getObjectByName('collar-necklace'));
+    return {
+      height: box.max.y - box.min.y, triangles, finite,
+      partsOk: parts.every(n => !!c.model.getObjectByName(n)),
+      drumWidth: new AFRAME.THREE.Box3().setFromObject(c.model.getObjectByName('geta-bera-drum')).getSize(new AFRAME.THREE.Vector3()).x,
+      animated: Math.max(...t0.map((v, i) => Math.abs(v - t1[i]))) > 0.02,
+      grounded: Math.abs(box.min.y - 0.4) < 0.05,
+      atAmbalama: Math.abs(pos.x - 2.05) < 0.01 && Math.abs(pos.z - 15.35) < 0.01,
+      handsWide: hands.length === 2 && handOffsets.every(x => x > 0.33 && x < 0.55) &&
+        hands[0].x < 2.05 && hands[1].x > 2.05 &&
+        hands.every(h => h.y > 1.35 && h.y < 1.65),
+      hands: hands.map(h => ({ x: +h.x.toFixed(2), y: +h.y.toFixed(2), z: +h.z.toFixed(2) })),
+      // Necklace must hug neck/chest — its top at the back of the neck,
+      // never arching up around the face. World y here includes the
+      // entity's +0.4 platform offset (local chin≈1.47 → world≈1.87).
+      necklaceTop: +necklaceBox.max.y.toFixed(2),
+      necklaceOk: necklaceBox.max.y < 1.92 && necklaceBox.min.y > 1.45
+    };
+  });
+  check('ambalama drummer is a grounded human-scale model with drum, turban and dhoti',
+    drummer.partsOk && drummer.finite && drummer.grounded && drummer.atAmbalama &&
+    drummer.height > 1.6 && drummer.height < 2.0 && drummer.drumWidth > 0.8 && drummer.drumWidth < 1.3 &&
+    drummer.triangles > 500 && drummer.triangles < 20000, JSON.stringify(drummer));
+  check('ambalama drummer taps the drum (elbows animate)', drummer.animated === true, JSON.stringify(drummer));
+  check('drummer hands are wide at the drum ends, not crossed', drummer.handsWide === true, JSON.stringify(drummer.hands));
+  check('drummer necklace hugs neck/chest instead of arching over face', drummer.necklaceOk === true, `top=${drummer.necklaceTop}`);
+  // Pause before posing the camera directly: look-controls would
+  // otherwise overwrite the yaw on the next RAF tick (same trick as the
+  // demon portrait below).
+  await page.evaluate(() => {
+    const scene = document.querySelector('a-scene');
+    scene.pause();
+    document.getElementById('playerRig').setAttribute('position', '2.05 0 12.6');
+    document.getElementById('playerCam').object3D.rotation.set(0, Math.PI, 0);
+  });
+  await shot('ambalama-drummer');
+  await page.evaluate(() => {
+    const scene = document.querySelector('a-scene');
+    document.getElementById('playerRig').setAttribute('position', '0 0 13');
+    const cam = document.getElementById('playerCam');
+    cam.object3D.rotation.set(0, 0, 0);
+    const look = cam.components['look-controls'];
+    look.yawObject.rotation.y = 0;
+    look.pitchObject.rotation.x = 0;
+    scene.play();
+  });
+
   const glow = await page.evaluate(() => ({
     altar: document.getElementById('altar-1').components['altar-glow'].sprite?.visible,
     beam: document.getElementById('altar-1').components['altar-glow'].beam?.visible,
