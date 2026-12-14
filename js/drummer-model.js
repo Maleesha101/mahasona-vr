@@ -133,16 +133,33 @@
           return [x, y, z + front * 0.012];
         });
 
-      /* ---- multi-strand collar necklace (red/white/black, as reference) ---- */
-      var necklace = G.group(body, 'collar-necklace', 0, 1.44, 0.055);
-      var strands = [
-        [0.105, M.black], [0.125, M.cream], [0.145, M.red], [0.165, M.cream], [0.185, M.red]
-      ];
-      strands.forEach(function (st, i) {
-        var ring = mesh(necklace, 'necklace-strand', st[1],
-          new T.TorusGeometry(st[0], 0.0115, 6, 28),
-          [0, -0.035 - i * 0.008, 0.045 + i * 0.004], [0.42, 0, 0], [1, 1.18, 1]);
-        ring.castShadow = false;
+      /* ---- multi-strand collar necklace (red/white/black, as reference) ----
+       * Each strand is a tube loop hugging the neck and hanging down the
+       * chest to the torso surface — NOT a vertical torus ring, which
+       * stood up around his face like a halo. Front points drop lower
+       * and sit proud of the chest (torso front z≈0.14–0.15 there). */
+      var necklace = G.group(body, 'collar-necklace', 0, 0, 0);
+      var strandMats = [M.black, M.cream, M.red, M.cream, M.red];
+      strandMats.forEach(function (mat, i) {
+        var sx = 0.104 + i * 0.011, out = i * 0.010, drop = 0.145 + i * 0.027;
+        var yTop = 1.468 - i * 0.004;
+        var pts = [
+          [0, yTop, -0.088 - out],
+          [-sx, yTop - 0.008, -0.042 - out * 0.4],
+          [-sx * 1.16, yTop - 0.022, 0.042 + out],
+          [-sx * 1.02, yTop - 0.03 - drop * 0.48, 0.112 + out],
+          [0, yTop - 0.035 - drop, 0.142 + out],
+          [sx * 1.02, yTop - 0.03 - drop * 0.48, 0.112 + out],
+          [sx * 1.16, yTop - 0.022, 0.042 + out],
+          [sx, yTop - 0.008, -0.042 - out * 0.4],
+          // near (not identical to) the start point: an exactly duplicated
+          // point makes the CatmullRom tangent zero -> NaN tube vertices.
+          // The small gap sits behind the neck, hidden by the head.
+          [sx * 0.3, yTop - 0.002, -0.086 - out]
+        ];
+        pts.forEach(function (p) { p.push(0.0095); }); // G.tube points are [x,y,z,radius]
+        var strand = G.tube(necklace, 'necklace-strand', mat, pts, 6, 44);
+        strand.castShadow = false;
       });
 
       /* ---- head, face, turban ---- */
@@ -179,12 +196,16 @@
       var arms = [], elbows = [];
       [-1, 1].forEach(function (s) {
         var arm = G.group(body, s < 0 ? 'armL' : 'armR', s * 0.205, 1.405, 0.01);
-        arm.rotation.set(-0.45, 0, s * 0.16);
+        // Splayed wide: upper arms angle out+forward so the hands land
+        // near the drum ends (x≈±0.43) on its top-front surface, with
+        // the forearms visible above the barrel instead of vanishing
+        // behind it (the old pose crossed the hands mid-drum).
+        arm.rotation.set(-0.62, 0, s * 0.30);
         G.loft(arm, 'upper-arm', M.skin,
           [[0.01, 0.056, 0.056], [-0.15, 0.05, 0.05], [-0.29, 0.042, 0.045]], 12, 8);
         ell(arm, 'shoulder', M.skin, [0, -0.01, 0], [0.062, 0.07, 0.062]);
         var elbow = G.group(arm, 'elbow', 0, -0.30, 0.01);
-        elbow.rotation.x = -0.80;
+        elbow.rotation.set(-0.55, 0, s * 0.20);
         G.loft(elbow, 'forearm', M.skin,
           [[0.01, 0.044, 0.044], [-0.14, 0.039, 0.04], [-0.27, 0.031, 0.034]], 12, 8);
         ell(elbow, 'hand', M.skin, [0, -0.315, 0.015], [0.036, 0.068, 0.046]);
@@ -222,8 +243,8 @@
       }
       // strap from his shoulder down to the drum's left end
       G.tube(body, 'drum-strap', M.sash, [
-        [-0.13, 1.44, 0.09, 0.018], [-0.30, 1.24, 0.20, 0.016],
-        [-0.44, 1.06, 0.27, 0.015], [-0.50, 0.96, 0.30, 0.013]
+        [-0.13, 1.44, 0.09, 0.012], [-0.30, 1.24, 0.20, 0.011],
+        [-0.44, 1.06, 0.27, 0.010], [-0.50, 0.96, 0.30, 0.009]
       ], 8, 20);
 
       this.model = root;
@@ -238,8 +259,8 @@
       for (var side = 0; side < 2; side++) {
         var pulse = Math.max(0, Math.sin(t * 5.4 + side * Math.PI));
         pulse = pulse * pulse * pulse;
-        r.elbows[side].rotation.x = -0.80 - pulse * 0.20 + Math.sin(t * 1.3 + side) * 0.015;
-        r.arms[side].rotation.x = -0.45 - pulse * 0.035;
+        r.elbows[side].rotation.x = -0.55 - pulse * 0.18 + Math.sin(t * 1.3 + side) * 0.015;
+        r.arms[side].rotation.x = -0.62 - pulse * 0.03;
       }
       var breathe = Math.sin(t * 1.5);
       r.torso.scale.set(1 + breathe * 0.008, 1, 1 + breathe * 0.014);
