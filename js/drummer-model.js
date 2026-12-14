@@ -197,15 +197,15 @@
       [-1, 1].forEach(function (s) {
         var arm = G.group(body, s < 0 ? 'armL' : 'armR', s * 0.205, 1.405, 0.01);
         // Splayed wide: upper arms angle out+forward so the hands land
-        // near the drum ends (x≈±0.43) on its top-front surface, with
+        // near the drum ends (x≈±0.47) on its top-front surface, with
         // the forearms visible above the barrel instead of vanishing
         // behind it (the old pose crossed the hands mid-drum).
-        arm.rotation.set(-0.62, 0, s * 0.30);
+        arm.rotation.set(-0.62, 0, s * 0.36);
         G.loft(arm, 'upper-arm', M.skin,
           [[0.01, 0.056, 0.056], [-0.15, 0.05, 0.05], [-0.29, 0.042, 0.045]], 12, 8);
         ell(arm, 'shoulder', M.skin, [0, -0.01, 0], [0.062, 0.07, 0.062]);
         var elbow = G.group(arm, 'elbow', 0, -0.30, 0.01);
-        elbow.rotation.set(-0.55, 0, s * 0.20);
+        elbow.rotation.set(-0.55, 0, s * 0.24);
         G.loft(elbow, 'forearm', M.skin,
           [[0.01, 0.044, 0.044], [-0.14, 0.039, 0.04], [-0.27, 0.031, 0.034]], 12, 8);
         ell(elbow, 'hand', M.skin, [0, -0.315, 0.015], [0.036, 0.068, 0.046]);
