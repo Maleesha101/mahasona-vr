@@ -18,6 +18,7 @@
     over: false,             // win or lose, run finished
     won: false,
     catching: false,
+    deathReason: '',
     ritual: null,           // 'ready' at the third altar, 'chanting' until playback ends
     dawnComplete: false,    // sunrise transition has reached full daylight
     exploring: false,       // safe morning movement after the victory panel
@@ -35,6 +36,7 @@
 
   var MS = window.MS;
   var DIFFICULTIES = Object.freeze({ easy: 0.75, medium: 1, hard: 1.35 });
+  var defeatRun = 0;
 
   function emit(name, detail) {
     window.dispatchEvent(new CustomEvent(name, { detail: detail || {} }));
@@ -50,7 +52,7 @@
 
   function setPlaying(on) {
     MS.playing = on;
-    if (on) { MS.over = false; MS.won = false; MS.dawnComplete = false; MS.exploring = false; }
+    if (on) { MS.over = false; MS.won = false; MS.catching = false; MS.deathReason = ''; MS.dawnComplete = false; MS.exploring = false; defeatRun++; }
   }
 
   function setDifficulty(value) {
@@ -70,22 +72,33 @@
     return true;
   }
 
-  function gameOver(playCatch) {
-    if (MS.over || MS.ritual) return;
+  function gameOver(playCatch, reason) {
+    if (!MS.playing || MS.over || MS.ritual) return false;
+    var run = ++defeatRun;
+    var completed = false;
     MS.over = true; MS.playing = false; MS.exploring = false;
-    MS.catching = !!playCatch;
-    emit('ms-game-over');
+    MS.catching = typeof playCatch === 'function';
+    MS.deathReason = reason === 'oil-empty' ? 'oil-empty' : 'caught';
+    emit('ms-game-over', { reason: MS.deathReason });
     if (document.pointerLockElement) document.exitPointerLock();
     if (MS.ui.hud) MS.ui.hud.style.display = 'none';
 
     function showDefeat() {
-      if (!MS.over || MS.won) return;
+      if (completed || run !== defeatRun || !MS.over || MS.won) return;
+      completed = true;
       MS.catching = false;
       show(MS.ui.loseScreen, true);
       emit('ms-defeat');
     }
-    if (playCatch) playCatch(showDefeat);
+    if (MS.catching) playCatch(showDefeat);
     else showDefeat();
+    return true;
+  }
+
+  function catchPlayer(reason) {
+    var demon = document.getElementById('sohon');
+    var animation = demon && demon.components['mahasona-catch'];
+    return gameOver(animation && animation.start.bind(animation), reason);
   }
 
   function win() {
@@ -97,8 +110,10 @@
   }
 
   function reset() {
+    defeatRun++;
     MS.ritual = null;
     MS.catching = false;
+    MS.deathReason = '';
     MS.oil = 100;
     MS.altarsLit = 0;
     MS.demonDistance = 999;
@@ -125,6 +140,7 @@
 
   MS.setPlaying = setPlaying;
   MS.gameOver = gameOver;
+  MS.catchPlayer = catchPlayer;
   MS.win = win;
   MS.reset = reset;
   MS.setDifficulty = setDifficulty;

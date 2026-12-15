@@ -232,7 +232,7 @@
         ['.tex-stone', TEX.stone, 1, 1],
         ['.tex-bark', TEX.bark, 2, 1],
         ['.tex-thatch', TEX.thatch, 3, 2],
-        ['.tex-leaf', TEX.leaf, 3, 3],
+        ['.tex-leaf:not(.banyan-leaves)', TEX.leaf, 3, 3],
         ['.tex-cloth', TEX.cloth, 2, 2]
       ];
       // NOTE: an A-Frame entity's object3D is a Group; the actual mesh

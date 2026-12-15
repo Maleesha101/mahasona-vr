@@ -9,7 +9,9 @@
     "test:hands": "node test-hand-motion.mjs",
     "test:morning": "node test-morning-difficulty.mjs",
     "test:lanterns": "node test-lantern-foliage.mjs",
-    "test:player-hand": "node test-player-hand.mjs"
+    "test:player-hand": "node test-player-hand.mjs",
+    "test:empty-oil": "node test-empty-oil-attack.mjs",
+    "test:banyan": "node test-banyan-tree.mjs"
   },
   "devDependencies": {
     "puppeteer-core": "26.1.0"

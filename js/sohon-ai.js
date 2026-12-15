@@ -150,6 +150,11 @@
         return;
       }
       if (!MS.playing) { this.speed = 0; this.groundSpeed = 0; return; }
+      if (MS.oil <= 0) {
+        this.speed = this.groundSpeed = 0;
+        MS.catchPlayer('oil-empty');
+        return;
+      }
       // Active simulation time prevents a tab-resume from skipping a warning.
       this.elapsed += dt * 1000;
       this.rig.object3D.getWorldPosition(this.playerPos);
@@ -243,8 +248,7 @@
       }
 
       if (dist < this.data.catchDistance && !stunned) {
-        var animation = this.el.components['mahasona-catch'];
-        MS.gameOver(animation && animation.start.bind(animation));
+        MS.catchPlayer('caught');
       }
     }
   });
