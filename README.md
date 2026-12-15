@@ -70,6 +70,10 @@ During sunrise, green foliage appears on the cemetery trees and the banyan
 canopy becomes greener. Morning exploration keeps those leaves; restarting
 restores the dark banyan and leafless tree silhouettes.
 
+The nuga tree in front of the Ambalama uses an original branching model with
+buttress roots, hanging aerial roots, textured bark and individual leaf clusters.
+Its collision boundary and the morning greenery transition stay the same.
+
 Mahasona walks at 1.35 m/s while stalking and 0.93 m/s while roaming, a 1.5×
 increase. His wrists turn and his fingers flex at rest and while walking;
 he splays his hands during roars and reaches forward during chases. Hand motion
@@ -95,7 +99,11 @@ Use the on-screen **Enter VR** button to enter headset mode. A-Frame's default
 
 **Lamp oil** lasts about 83 seconds from full. Refill by standing at the
 **ambalama** (the wayside hut by your spawn) or walking over **clay oil pots**.
-At zero oil, the lantern goes dark. Refilling it restores the light and gaze protection.
+Refill before the oil reaches zero. At zero, every part of the lantern goes
+dark and Mahasona immediately rushes in for a fatal grab-and-bite sequence,
+regardless of distance, difficulty, gaze protection or a drum stun. The defeat
+screen appears after the animation. Press **R** to restart, including during
+the attack. The final ritual and morning exploration remain safe.
 
 ## Project structure
 
@@ -114,6 +122,7 @@ js/
   scenery.js      organized cemetery: ledger-grave rows with kerbs +
                   varied headstones, iron fence, bare twisted trees,
                   paths, fireflies, drifting ground mist
+  banyan-tree.js  detailed central nuga trunk, roots, branches and instanced leaves
   textures.js     canvas-painted textures (earth/stone/bark/thatch/leaf/
                   cloth) applied via .tex-* classes, moon glow, star field
   indicators.js   far-visible pulsing glow + guide beam over unlit altars
@@ -128,6 +137,7 @@ js/
   mahasona-model.js articulated animation, PBR maps, gait contacts + roar
   mahasona-gltf.js  optional artist-authored GLB + animation clip adapter
   sohon-ai.js     lurk/stalk/roar/chase, look-based freeze, catch = game over
+  mahasona-catch.js rapid approach, grab and bites before the defeat screen
   drum.js         F key, cooldown, pushback+stun via sohon-ai.applyDrum()
   fear-effects.js gentle fog + steady desktop vignette; no camera movement
   audio.js        main-branch music, ambience and spatial sound effects
@@ -162,6 +172,8 @@ npm --prefix scripts run test:hands    # actual movement and deformed hand verti
 npm --prefix scripts run test:morning  # difficulty, morning movement and restart
 npm --prefix scripts run test:lanterns # lanterns, oil/altar glow and green dawn
 npm --prefix scripts run test:player-hand # visible grip and hand/lantern alignment
+npm --prefix scripts run test:empty-oil # immediate empty-lantern attack and reset
+npm --prefix scripts run test:banyan  # nuga tree geometry, foliage and day/night views
 npm --prefix scripts run preview:character # front/side/back/studio captures
 ```
 
@@ -211,8 +223,8 @@ headset browser), then *Enter VR* to look around in-headset.
   each, sharing state through a tiny `window.MS` object + DOM CustomEvents
   (`ms-altar-lit`, `ms-win`, `ms-reset`, `ms-toast`, `ms-prompt`).
 - **Looking directly at Mahasona** reduces his movement speed to one tenth
-  within about 28 metres while the lantern has oil. When it goes out, he
-  pursues at full speed for his current oil and difficulty modifiers.
+  within about 28 metres while the lantern has oil. Empty oil immediately
+  starts the fatal attack; staring or a prior drum stun cannot stop it.
 - **The demon passes through gravestones** (he's a spirit) but is clamped
   to the cemetery; the player has simple circle colliders and a world
   radius clamp.

@@ -255,6 +255,9 @@
 
       // --- end-of-run stats ---
       window.addEventListener('ms-game-over', function () {
+        grab('lose-description').textContent = MS.deathReason === 'oil-empty' ?
+          'Your lantern went out. Mahasona rushed in, seized you and closed his jaws.' :
+          'Mahasona catches you in his claws and closes his jaws. The cemetery keeps its secret another night.';
         grab('lose-stats').textContent =
           'Altars lit: ' + MS.altarsLit + ' / ' + MS.altarsTotal +
           ' · Survived ' + fmtTime(MS.time);

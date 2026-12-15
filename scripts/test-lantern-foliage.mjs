@@ -146,12 +146,15 @@ try {
       pane: visual.glowMaterial.emissiveIntensity,
       light: document.getElementById('lamp-light').getObject3D('light').intensity
     });
+    // Inspect material output outside active play; a real empty lamp is fatal.
+    const playing = MS.playing; MS.playing = false;
     MS.oil = 100; lamp.tick(0, 0);
     const full = brightness();
     MS.oil = 0; lamp.tick(0, 0);
     const empty = brightness();
     lamp.addOil(45); lamp.tick(0, 0);
-    return { full, empty, refilled: brightness(), oil: MS.oil };
+    const refilled = brightness(), oil = MS.oil; MS.playing = playing;
+    return { full, empty, refilled, oil };
   });
   check('player panel glow dims with depleted oil and brightens on refill', oil.full.pane > oil.empty.pane * 2 && oil.refilled.pane > oil.empty.pane && oil.refilled.pane < oil.full.pane && oil.oil === 45, oil);
   check('existing player light still follows oil without adding another light', oil.full.light > oil.empty.light * 2 && oil.refilled.light > oil.empty.light && oil.refilled.light < oil.full.light, oil);
@@ -237,15 +240,19 @@ try {
   check('night preserves leafless cemetery trees and the original banyan appearance',
     !trees.leaves.visible && trees.leaves.opacity === 0 && trees.blend === 0 && trees.banyan.length === 3, trees);
 
-  const dawn = await page.evaluate(() => {
-    const scene = document.querySelector('a-scene');
+  await page.evaluate(() => {
     document.getElementById('altar-1').components.altar.lightAltar();
     document.getElementById('altar-2').components.altar.lightAltar();
+  });
+  await page.click('#banish-btn');
+  await page.waitForFunction(() => MS.won);
+  const dawn = await page.evaluate(() => {
+    const scene = document.querySelector('a-scene');
     for (let i = 0; i < 90; i++) scene.components.dawn.tick(i * 50, 50);
     return { won: MS.won, playing: MS.playing, complete: MS.dawnComplete, foliage: window.__foliageSnapshot() };
   });
   report.midTrees = dawn.foliage;
-  check('lighting all three lanterns enters the original sunrise transition', dawn.won && !dawn.playing && !dawn.complete, dawn);
+  check('the final ritual starts sunrise after all three lanterns are lit', dawn.won && !dawn.playing && !dawn.complete, dawn);
   check('tree leaves and banyan color blend gradually during sunrise', dawn.foliage.leaves.visible &&
     dawn.foliage.leaves.opacity > .3 && dawn.foliage.leaves.opacity < .7 &&
     dawn.foliage.blend > .3 && dawn.foliage.blend < .7, dawn.foliage);

@@ -6,7 +6,8 @@
  * - Clay oil pots (class .oil-pot) give a one-shot top-up and then
  *   respawn after a delay (component `oil-pot` below).
  * - Light intensity and panel glow follow the oil level and go out at zero.
- *   Refilling the lamp restores its light. The HUD bar lives in ui.js.
+ *   Refill before it empties: zero oil starts Mahasona's fatal attack.
+ *   The HUD bar lives in ui.js.
  */
 (function () {
   'use strict';
@@ -65,12 +66,17 @@
       if (model) model.setGlow(glow);
       var hand = this.hand && this.hand.components['player-lantern-hand'];
       if (hand) hand.setGlow(glow);
+      // Extinguish every light surface before the attack starts. Refill at
+      // the hut above can prevent depletion; a started attack is irreversible.
+      if (MS.playing && MS.oil <= 0) MS.catchPlayer('oil-empty');
     },
 
     /* Called by oil-pot when the player walks over a pot. */
     addOil: function (n) {
       var MS = window.MS;
+      if (MS.over) return false;
       MS.oil = Math.min(100, MS.oil + n);
+      return true;
     }
   });
 

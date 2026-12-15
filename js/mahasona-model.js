@@ -121,12 +121,7 @@
       var MS = window.MS;
       var active = MS && MS.playing;
       var dt = Math.min((dtMs || 0) / 1000, 0.05);
-      if (MS && (MS.caught || (MS.over && !MS.won && this.fatalPoseActive))) {
-        this.poseFatal(MS.caught ? MS.attackProgress : 1);
-      } else {
-        this.fatalPoseActive = false;
-        this.pose(dt, active && ai ? ai.speed : 0, active && ai ? ai.state : 'lurk', ai ? ai.headYaw : 0);
-      }
+      this.pose(dt, active && ai ? ai.speed : 0, active && ai ? ai.state : 'lurk', ai ? ai.headYaw : 0);
       // No pulsing/flashing eyes. Distant detail is hidden, eyes remain visible.
       this.lodTimer -= dt;
       if (this.lodTimer <= 0 && this.el.sceneEl.camera) {

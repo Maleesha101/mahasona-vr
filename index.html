@@ -126,37 +126,8 @@
   <!-- procedural scatter (gravestones, paths, boundary trees) -->
   <a-entity scenery></a-entity>
 
-  <!-- ============ BANYAN TREE (centre) ============ -->
-  <a-entity id="banyan" position="0 0 0" data-collider="0,0,2.1">
-    <a-cylinder class="tex-bark" position="0 3 0" geometry="primitive: cylinder; radiusTop: 1.15; radiusBottom: 1.7; height: 6"
-                material="color:#ffffff; roughness:1" shadow="cast: true"></a-cylinder>
-    <!-- aerial roots reaching down -->
-    <a-cylinder position="2.2 2.4 0.6" rotation="0 0 -38" radius="0.14" height="5"
-                class="tex-bark" material="color:#ffffff; roughness:1"></a-cylinder>
-    <a-cylinder position="-2.4 2.4 -0.8" rotation="0 0 40" radius="0.14" height="5"
-                class="tex-bark" material="color:#ffffff; roughness:1"></a-cylinder>
-    <a-cylinder position="0.8 2.4 2.3" rotation="38 0 0" radius="0.14" height="5"
-                class="tex-bark" material="color:#ffffff; roughness:1"></a-cylinder>
-    <a-cylinder position="-0.7 2.4 -2.4" rotation="-40 0 0" radius="0.14" height="5"
-                class="tex-bark" material="color:#ffffff; roughness:1"></a-cylinder>
-    <!-- canopy -->
-    <a-sphere position="0 7.2 0" radius="4.4" scale="1.25 0.5 1.25"
-              class="tex-leaf" material="color:#ffffff; roughness:1" shadow="cast: true"></a-sphere>
-    <a-sphere position="2.6 6.4 1.4" radius="2.8" scale="1 0.5 1"
-              class="tex-leaf" material="color:#ffffff; roughness:1"></a-sphere>
-    <a-sphere position="-2.6 6.6 -1.2" radius="2.8" scale="1 0.5 1"
-              class="tex-leaf" material="color:#ffffff; roughness:1"></a-sphere>
-    <!-- main limbs reaching into the canopy + hanging vines -->
-    <a-cylinder class="tex-bark" position="1.7 5.7 0.4" rotation="0 0 -52" geometry="primitive: cylinder; radiusTop: 0.18; radiusBottom: 0.32; height: 3.6" material="color:#ffffff; roughness:1"></a-cylinder>
-    <a-cylinder class="tex-bark" position="-1.8 5.6 -0.3" rotation="0 0 55" geometry="primitive: cylinder; radiusTop: 0.16; radiusBottom: 0.3; height: 3.4" material="color:#ffffff; roughness:1"></a-cylinder>
-    <a-cylinder class="tex-bark" position="0.3 5.8 1.8" rotation="52 0 0" geometry="primitive: cylinder; radiusTop: 0.15; radiusBottom: 0.28; height: 3.2" material="color:#ffffff; roughness:1"></a-cylinder>
-    <a-cylinder class="tex-bark" position="-0.4 5.7 -1.9" rotation="-50 0 0" geometry="primitive: cylinder; radiusTop: 0.14; radiusBottom: 0.26; height: 3.0" material="color:#ffffff; roughness:1"></a-cylinder>
-    <a-cylinder class="tex-bark" position="3.4 4.9 1.8" rotation="0 0 8" radius="0.045" height="3.1" material="color:#ffffff; roughness:1"></a-cylinder>
-    <a-cylinder class="tex-bark" position="-3.3 4.8 -2.0" rotation="0 0 -10" radius="0.04" height="2.8" material="color:#ffffff; roughness:1"></a-cylinder>
-    <a-cylinder class="tex-bark" position="1.3 5.1 3.4" rotation="8 0 4" radius="0.05" height="3.4" material="color:#ffffff; roughness:1"></a-cylinder>
-    <a-cylinder class="tex-bark" position="-1.6 5.0 3.3" rotation="10 0 -6" radius="0.04" height="2.9" material="color:#ffffff; roughness:1"></a-cylinder>
-    <a-cylinder class="tex-bark" position="-3.8 5.2 0.6" rotation="-6 0 12" radius="0.045" height="3.2" material="color:#ffffff; roughness:1"></a-cylinder>
-  </a-entity>
+  <!-- Original nuga: sculpted roots, branching trunk and instanced leaves. -->
+  <a-entity id="banyan" position="0 0 0" data-collider="0,0,2.1" banyan-tree></a-entity>
 
   <!-- ============ OBELISK MONUMENT (stepped plinth, centrepiece) ============ -->
   <a-entity position="7.5 0 -17.5" data-collider="7.5,-17.5,1.5">
@@ -398,7 +369,7 @@
 
 <div class="screen" id="lose-screen">
   <h2>HE FOUND YOU IN THE DARK</h2>
-  <p>The lamp gutters out. Long arms close around you, and the cemetery keeps its secret another night.</p>
+  <p id="lose-description">Mahasona catches you in his claws and closes his jaws. The cemetery keeps its secret another night.</p>
   <p id="lose-stats"></p>
   <button id="lose-restart-btn" type="button">Try again (R)</button>
 </div>
@@ -414,6 +385,7 @@
 <script src="js/lamp-oil.js"></script>
 <script src="js/altar.js"></script>
 <script src="js/character-geometry.js"></script>
+<script src="js/banyan-tree.js"></script>
 <script src="js/player-hand.js"></script>
 <script src="js/mahasona-face.js"></script>
 <script src="js/mahasona-body.js"></script>

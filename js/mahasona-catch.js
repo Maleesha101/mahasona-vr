@@ -15,6 +15,8 @@
       this.forward = new T.Vector3();
       this.right = new T.Vector3();
       this.mouth = new T.Vector3();
+      this.startPosition = new T.Vector3();
+      this.targetPosition = new T.Vector3();
       this.fade = new T.Mesh(new T.PlaneGeometry(2, 2), new T.MeshBasicMaterial({
         color: 0x000000, fog: false, depthTest: false, depthWrite: false, transparent: true
       }));
@@ -35,6 +37,7 @@
       }
       this.onComplete = onComplete;
       this.elapsed = 0;
+      this.startPosition.copy(this.el.object3D.position);
       this.lampY = this.lamp.position.y;
       scene.camera.getWorldPosition(this.eye);
       scene.camera.getWorldQuaternion(this.rotation);
@@ -61,10 +64,11 @@
       // Keep the mouth framed as the rig bends and the demon closes in.
       var demon = this.el.object3D;
       this.character.rig.head.localToWorld(this.mouth.set(0, -0.13, 0.28)).sub(demon.position);
-      demon.position.copy(this.eye)
+      this.targetPosition.copy(this.eye)
         .addScaledVector(this.forward, T.MathUtils.lerp(1.36, 0.26, pull))
         .addScaledVector(this.right, this.entrySide * (1 - reach))
         .sub(this.mouth);
+      demon.position.lerpVectors(this.startPosition, this.targetPosition, smoothstep(time, 0, 0.28));
       this.lamp.position.y = this.lampY - 0.88 * grip;
       this.light.intensity = T.MathUtils.lerp(1.6, 0.4, pull);
       this.fade.material.opacity = smoothstep(time, 1.04, 1.62);

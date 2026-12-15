@@ -43,7 +43,13 @@ try {
     if (message.type() === 'error' && !/pointer lock|PointerLock/i.test(message.text())) errors.push(message.text());
   });
   page.on('pageerror', error => errors.push('PAGEERROR: ' + error.message));
-  page.on('requestfailed', request => errors.push('REQUEST: ' + request.url() + ' ' + request.failure()?.errorText));
+  page.on('requestfailed', request => {
+    // Chrome may stop this metadata-only media transfer after decoding its
+    // header. The real audio metadata/error state is checked below.
+    if (request.resourceType() === 'media' && request.url().endsWith('/assets/sounds/mahasona-theme.mp3') &&
+        request.failure()?.errorText === 'net::ERR_ABORTED') return;
+    errors.push('REQUEST: ' + request.url() + ' ' + request.failure()?.errorText);
+  });
   page.on('response', response => {
     if (response.status() >= 400) errors.push(`HTTP ${response.status()}: ${response.url()}`);
   });
@@ -74,6 +80,13 @@ try {
   await page.goto(baseURL, { waitUntil: 'load' });
   await wait(() => document.querySelector('a-scene')?.hasLoaded && window.MS &&
     document.getElementById('sohon')?.components['mahasona-model']?.model);
+  await wait(() => document.getElementById('title-music').readyState >= 1 || document.getElementById('title-music').error);
+  const titleMusic = await page.evaluate(() => {
+    const audio = document.getElementById('title-music');
+    return { duration: audio.duration, ready: audio.readyState, error: audio.error?.code || null };
+  });
+  check('the local title theme has valid audio metadata', !titleMusic.error && titleMusic.ready >= 1 &&
+    Number.isFinite(titleMusic.duration) && titleMusic.duration > 0, JSON.stringify(titleMusic));
   await shot('title');
   await page.click('#begin-btn');
   await wait(() => MS.playing && MS.time > 0.1);
@@ -243,12 +256,15 @@ try {
     const full = brightness();
     for (let i = 0; i < 20; i++) lamp.tick(i * 50, 50);
     const drained = 100 - MS.oil;
-    MS.oil = 0.03;
-    lamp.tick(0, 50);
+    // Empty-oil attacks are covered separately; inspect zero-light output
+    // while gameplay is paused so this material test cannot end the run.
+    MS.playing = false; MS.oil = 0;
+    lamp.tick(0, 0);
     const empty = brightness(), emptyOil = MS.oil;
     lamp.addOil(45);
     lamp.tick(0, 0);
-    return { full, drained, empty, emptyOil, refilled: brightness(), oil: MS.oil };
+    const refilled = brightness(), oil = MS.oil; MS.playing = true;
+    return { full, drained, empty, emptyOil, refilled, oil };
   });
   check('oil drains at 1.2 per second and powers down the entire lantern at zero',
     Math.abs(oil.drained - 1.2) < 1e-8 && oil.emptyOil === 0 && oil.empty.every(value => value === 0), JSON.stringify(oil));
@@ -436,15 +452,13 @@ try {
     demon.object3D.position.set(0, 0, 5);
     ai.stunUntil = 0;
     ai.nextRoarAt = 1e6;
-    MS.oil = 0;
-    ai.tick(0, 50);
-    const huntsInDark = MS.demonStare > 0.99 && ai.state === 'stalk' && ai.speed > ai.data.stalkSpeed;
-    lamp.addOil(45);
+    ai.setPhase('stalk');
+    MS.oil = 45;
     ai.tick(0, 50);
     const refillRestoresGaze = ai.state === 'pinned' && ai.speed < ai.data.stalkSpeed * 0.2;
     MS.oil = 0;
-    for (let i = 0; i < 40 && MS.playing; i++) ai.tick(i * 50, 50);
-    const caughtWhileStaring = MS.catching && MS.demonStare > 0.99;
+    ai.tick(0, 50);
+    const caughtWhileStaring = MS.catching && MS.deathReason === 'oil-empty';
     const started = MS.over && !MS.playing && MS.catching && getComputedStyle(loseScreen).display === 'none';
     const openHand = model.rig.fingers[0][0].rotation.x;
     for (let i = 0; i < 18; i++) animation.tick(i * 50, 50);
@@ -453,11 +467,11 @@ try {
     for (let i = 0; i < 5; i++) animation.tick(i * 50, 50);
     const closedJaw = model.rig.jaw.rotation.x;
     for (let i = 0; i < 15; i++) animation.tick(i * 50, 50);
-    return { huntsInDark, refillRestoresGaze, caughtWhileStaring, started, openHand, closedHand, openJaw, closedJaw,
+    return { refillRestoresGaze, caughtWhileStaring, started, openHand, closedHand, openJaw, closedJaw,
       finished: !MS.catching && animation.fade.material.opacity === 1 && getComputedStyle(loseScreen).display === 'flex' };
   });
-  check('Mahasona hunts and catches a staring player in the dark, and oil restores gaze protection',
-    catchSequence.huntsInDark && catchSequence.refillRestoresGaze && catchSequence.caughtWhileStaring, JSON.stringify(catchSequence));
+  check('oil preserves gaze protection until an empty lamp triggers an immediate catch',
+    catchSequence.refillRestoresGaze && catchSequence.caughtWhileStaring, JSON.stringify(catchSequence));
   check('catch ends gameplay and animates a grab and bite before showing defeat',
     catchSequence.started && catchSequence.openJaw > 0.7 && catchSequence.closedJaw < 0.2 &&
     catchSequence.openHand - catchSequence.closedHand > 0.7 && catchSequence.finished, JSON.stringify(catchSequence));

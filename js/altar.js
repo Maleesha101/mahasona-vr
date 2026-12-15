@@ -55,11 +55,11 @@
     },
 
     lightAltar: function () {
-      if (this.lit) return;
+      var MS = window.MS;
+      if (!MS || !MS.playing || this.lit) return;
       this.lit = true;
       if (this.lantern) this.lantern.setAttribute('lantern-model', 'glow', 1);
       if (this.light) this.light.setAttribute('intensity', '1.6');
-      var MS = window.MS;
       MS.emit('ms-altar-lit', { index: this.data.index });
       MS.emit('ms-toast', {
         text: 'Altar lit — ' + MS.altarsLit + ' of ' + MS.altarsTotal +
